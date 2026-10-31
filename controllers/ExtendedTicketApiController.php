@@ -282,6 +282,13 @@ class ExtendedTicketApiController extends TicketApiController {
             ? $this->validator->validateSlaId($data['slaId'])
             : null;
 
+        // `priorityId` is the documented parameter name; `priority` is
+        // accepted as an alias. `priorityId` wins if both are sent.
+        $priorityInput = $data['priorityId'] ?? $data['priority'] ?? null;
+        $priorityId = $priorityInput !== null
+            ? $this->validator->validatePriorityId($priorityInput)
+            : null;
+
         // The agent needs access to the department the ticket ends up in
         $staffId = isset($data['staffId'])
             ? $this->validator->validateStaffId($data['staffId'], (int)($deptId ?? $ticket->getDeptId()))
@@ -338,6 +345,12 @@ class ExtendedTicketApiController extends TicketApiController {
 
         if ($slaId !== null && $ticket->getSLAId() != $slaId) {
             if ($ticket->setSLAId($slaId)) {
+                $updated = true;
+            }
+        }
+
+        if ($priorityId !== null && (int)$ticket->getPriorityId() !== $priorityId) {
+            if ($this->setTicketPriority($ticket, $priorityId)) {
                 $updated = true;
             }
         }
@@ -422,6 +435,32 @@ class ExtendedTicketApiController extends TicketApiController {
         if (!$this->permissionChecker->has($key, Permission::ManageSubtickets)) {
             throw new Exception(Permission::ManageSubtickets->unauthorizedMessage(), 403);
         }
+    }
+
+    /**
+     * Set the ticket priority.
+     *
+     * osTicket has no Ticket::setPriority(). The priority is the answer to the
+     * built-in "priority" field of the ticket form, so it is written the same
+     * way core does it on ticket creation: setAnswer() on the form entry, then
+     * save(), which also refreshes the ticket__cdata search view.
+     *
+     * @throws Exception If the ticket has no priority field (400)
+     */
+    private function setTicketPriority(Ticket $ticket, int $priorityId): bool
+    {
+        foreach (DynamicFormEntry::forTicket($ticket->getId()) as $form) {
+            if (!$form->getAnswer('priority')) {
+                continue;
+            }
+            $form->setAnswer('priority', null, $priorityId);
+            $saved = (bool)$form->save();
+            $ticket->loadDynamicData(true);
+
+            return $saved;
+        }
+
+        throw new Exception('Ticket has no priority field', 400);
     }
 
     // =========================================================================

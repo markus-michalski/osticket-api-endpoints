@@ -827,11 +827,19 @@ components:
             Staff username or ID. The agent must be active and have access
             to the ticket's department (after a `departmentId` change in the
             same request); otherwise 400.
+        priorityId:
+          oneOf:
+            - type: string
+            - type: integer
+          description: Priority name (case-insensitive, e.g. `High`) or ID
+          examples:
+            - 'High'
+            - 4
         priority:
           oneOf:
             - type: string
             - type: integer
-          description: Priority name or ID
+          description: Alias for `priorityId`. Ignored when `priorityId` is set.
         dueDate:
           type:
             - string
