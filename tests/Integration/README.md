@@ -9,7 +9,7 @@ Diese Integration Tests decken die beiden neuen API Endpoints ab:
 **Abgedeckte Szenarien:**
 
 - Successful ticket retrieval by NUMBER (primary lookup)
-- Ticket retrieval by ID (fallback wenn lookupByNumber() fehlschlägt)
+- Unbekannte Nummer ergibt 404, kein Rückfall auf die interne ID
 - 404 error wenn Ticket nicht gefunden wird
 - 401 error wenn API-Key keine READ permission hat
 - Backward compatibility mit canCreateTickets() permission
@@ -17,7 +17,7 @@ Diese Integration Tests decken die beiden neuen API Endpoints ab:
 - Tickets mit allen optionalen Feldern (staff, team, SLA, etc.)
 - Tickets ohne Thread (empty array)
 - Tickets mit internal notes (type = 'N')
-- Lookup priority: Number vor ID
+- Nummer, die der internen ID eines anderen Tickets entspricht, trifft das Ticket mit dieser Nummer
 
 **Gefundene Bugs die verhindert werden:**
 

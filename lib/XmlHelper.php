@@ -15,6 +15,14 @@
  */
 class XmlHelper {
 
+    /** XML 1.0 (5th edition) NameStartChar ranges, without ':' (regex character-class body) */
+    private const XML_NAME_START_CHARS = 'A-Z_a-z\x{C0}-\x{D6}\x{D8}-\x{F6}\x{F8}-\x{2FF}\x{370}-\x{37D}'
+        . '\x{37F}-\x{1FFF}\x{200C}-\x{200D}\x{2070}-\x{218F}\x{2C00}-\x{2FEF}\x{3001}-\x{D7FF}'
+        . '\x{F900}-\x{FDCF}\x{FDF0}-\x{FFFD}\x{10000}-\x{EFFFF}';
+
+    /** Characters XML 1.0 NameChar adds to NameStartChar (regex character-class body) */
+    private const XML_NAME_EXTRA_CHARS = '\-.0-9\x{B7}\x{300}-\x{36F}\x{203F}-\x{2040}';
+
     /**
      * Convert array to XML string
      *
@@ -103,17 +111,24 @@ class XmlHelper {
     /**
      * Whether a string is a valid XML element name
      *
-     * Uses a conservative subset of the XML Name production: a name must
-     * start with a letter (any script) or underscore and may contain letters,
-     * digits, hyphens, periods and underscores. Anything else, and any string
-     * that is not valid UTF-8, is treated as invalid so it is safely carried
-     * as an attribute value instead.
+     * Uses a conservative subset of the XML 1.0 (5th edition) Name
+     * production: a name must start with a letter (any script) or underscore
+     * and may contain letters, digits, hyphens, periods and underscores, and
+     * every character must also be allowed by XML's NameStartChar/NameChar
+     * ranges. Unicode counts some characters as letters or numbers that XML
+     * names do not allow (e.g. µ, ª, º, ², ½); those fail the check. Anything
+     * that fails, and any string that is not valid UTF-8, is treated as
+     * invalid so it is safely carried as an attribute value instead.
      *
      * @param string $name Candidate element name
      * @return bool
      */
     private static function isValidElementName(string $name): bool {
-        return preg_match('/^[\p{L}_][\p{L}\p{N}_.\-]*$/u', $name) === 1;
+        return preg_match(
+            '/^(?=[' . self::XML_NAME_START_CHARS . '])[\p{L}_]'
+            . '(?:(?=[' . self::XML_NAME_START_CHARS . self::XML_NAME_EXTRA_CHARS . '])[\p{L}\p{N}_.\-])*$/u',
+            $name
+        ) === 1;
     }
 
     /**

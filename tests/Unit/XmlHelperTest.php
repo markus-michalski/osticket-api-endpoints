@@ -123,6 +123,25 @@ class XmlHelperTest extends TestCase
     }
 
     #[Test]
+    public function lettersAndDigitsThatXmlNamesDoNotAllowUseTheNameAttribute(): void
+    {
+        // Unicode counts µ, ª, º as letters and ², ½ as numbers, but XML 1.0
+        // does not allow them in element names.
+        $keys = ['µs', 'a²', 'ªb', 'ºc', 'x½'];
+        $xml = XmlHelper::arrayToXml(['by_department' => array_fill_keys($keys, 1)], 'response');
+
+        $doc = new DOMDocument();
+        $this->assertTrue($doc->loadXML($xml), 'output is not well-formed XML');
+
+        $parsed = new SimpleXMLElement($xml);
+        $names = [];
+        foreach ($parsed->by_department->item as $item) {
+            $names[] = (string)$item['name'];
+        }
+        $this->assertSame($keys, $names);
+    }
+
+    #[Test]
     public function controlCharacterInKeyIsReplacedAndXmlStaysWellFormed(): void
     {
         $xml = XmlHelper::arrayToXml(['by_department' => ["IT\x01Dept" => 4]], 'response');
