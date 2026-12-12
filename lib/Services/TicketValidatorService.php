@@ -353,19 +353,17 @@ class TicketValidatorService
     /**
      * Validate parent ticket for subticket creation
      *
-     * @param int|string $parentId Parent ticket number or ID
+     * @param int|string $parentId Parent ticket number
      * @return int Validated parent ticket ID (internal ID)
      * @throws Exception If parent not found (404) or is itself a child (400)
      */
     public function validateParentTicketId(int|string $parentId): int
     {
-        // Try to lookup by number first (user provides ticket NUMBER like "191215")
+        // Lookup by number only (user provides the ticket NUMBER like "191215").
+        // No fallback to internal ticket ID: a mistyped number must not silently
+        // set the parent to the unrelated ticket whose internal ID happens to
+        // equal that value (see issue #19).
         $parent = Ticket::lookupByNumber((string)$parentId);
-
-        // If not found by number, try by ID as fallback
-        if (!$parent) {
-            $parent = Ticket::lookup($parentId);
-        }
 
         if (!$parent) {
             throw new Exception('Parent ticket not found', 404);

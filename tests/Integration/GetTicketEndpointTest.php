@@ -151,26 +151,26 @@ class GetTicketEndpointTest extends TestCase {
     }
 
     /**
-     * Test ticket retrieval by ID (fallback when lookupByNumber fails)
+     * Test that an unknown ticket number does NOT fall back to an internal ticket ID
      *
-     * This verifies that if lookupByNumber() returns null,
-     * the controller falls back to lookup() by ID.
+     * Regression test for #19: a mistyped or already deleted ticket number such
+     * as "123" must not silently resolve to the unrelated ticket whose internal
+     * ID happens to equal 123. Lookup is by number only; an unknown number is a
+     * 404.
      */
-    public function testGetTicketByIdFallsBackWhenNumberLookupFails(): void {
-        // Setup: Create ticket registered ONLY by ID (not by number)
+    public function testUnknownNumberDoesNotFallBackToInternalId(): void {
+        // Setup: a ticket whose INTERNAL ID is 123, reachable only by its number
         $dept = new Dept(['id' => 5, 'name' => 'Support', 'active' => true]);
         Dept::$mockData[5] = $dept;
 
         $ticket = new Ticket([
-            'id' => 456,
+            'id' => 123,
             'number' => '999888',
-            'subject' => 'Ticket found by ID',
+            'subject' => 'Unrelated ticket with internal ID 123',
             'dept_id' => 5,
             'dept' => $dept
         ]);
-
-        // Only register by ID (not by number)
-        Ticket::$mockData[456] = $ticket;
+        Ticket::$mockData[123] = $ticket;
 
         // Setup API key with READ permission
         $apiKey = new API([
@@ -179,14 +179,15 @@ class GetTicketEndpointTest extends TestCase {
         ]);
         API::$mockData['test-key'] = $apiKey;
 
-        // Execute: Call controller with ID (fallback)
+        // Execute & Assert: looking up the NUMBER "123" must not return the ticket
+        // whose internal ID is 123 - it must be a 404 instead.
         $controller = new ExtendedTicketApiController();
-        $result = $controller->getTicket(456);
 
-        // Assert: Ticket was found via ID lookup
-        $this->assertEquals(456, $result['id']);
-        $this->assertEquals('999888', $result['number']);
-        $this->assertEquals('Ticket found by ID', $result['subject']);
+        $this->expectException(Exception::class);
+        $this->expectExceptionCode(404);
+        $this->expectExceptionMessage('Ticket not found');
+
+        $controller->getTicket('123');
     }
 
     /**

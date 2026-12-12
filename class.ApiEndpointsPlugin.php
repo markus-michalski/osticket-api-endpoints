@@ -322,13 +322,16 @@ class ApiEndpointsPlugin extends Plugin {
             }
 
             // 3. Validate parentTicketNumber parameter (if provided)
-            // User provides the visible ticket NUMBER, we convert to internal ticket ID
-            // Note: Validation happens here, but parent-child relationship
-            // is set in ExtendedTicketApiController->createTicket() AFTER ticket creation
+            // The user provides the visible ticket NUMBER. We check the subticket
+            // permission and validate the parent here so an invalid parent fails
+            // fast, before the ticket is created. The NUMBER is left untouched in
+            // $_POST: ExtendedTicketApiController::createTicket() resolves it to the
+            // internal ticket ID once, after creation. Overwriting it with the
+            // resolved ID used to force a second, number-only lookup that fell back
+            // to an internal ticket ID (issue #19).
             if (isset($_POST['parentTicketNumber'])) {
                 $controller->requireSubticketPermissionForParent($key);
-                $parentId = $controller->validateParentTicketId($_POST['parentTicketNumber']);
-                $_POST['parentTicketNumber'] = $parentId; // Store the resolved ID
+                $controller->validateParentTicketId($_POST['parentTicketNumber']);
             }
 
             // All validations passed - delegate to controller
