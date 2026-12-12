@@ -254,6 +254,21 @@ class ApiEndpointsPlugin extends Plugin {
     }
 
     /**
+     * Whether the request body is form-encoded or multipart
+     *
+     * PHP parses such bodies into $_POST itself; they have no JSON or XML
+     * body that osTicket's parser could read from php://input.
+     *
+     * @return bool
+     */
+    private static function isFormRequestBody(): bool {
+        $contentType = strtolower(trim((string)($_SERVER['CONTENT_TYPE'] ?? '')));
+
+        return str_starts_with($contentType, 'application/x-www-form-urlencoded')
+            || str_starts_with($contentType, 'multipart/form-data');
+    }
+
+    /**
      * Handle ticket creation with extended parameters
      *
      * The API key is checked first, before any parameter is looked at: this
@@ -276,13 +291,29 @@ class ApiEndpointsPlugin extends Plugin {
 
         // Validate and process extended parameters BEFORE ticket creation
         try {
-            // Parse JSON body if Content-Type is application/json
-            if (isset($_SERVER['CONTENT_TYPE']) &&
-                strpos($_SERVER['CONTENT_TYPE'], 'application/json') !== false) {
-                $body = file_get_contents('php://input');
-                $data = json_decode($body, true);
-                if ($data) {
+            // Parse the request body with osTicket's format-specific parser and
+            // merge it into $_POST. This route replaces osTicket's own
+            // ^/tickets\.(xml|json|email)$ route, so it must support the same
+            // body formats (JSON and XML). getRequest() reads php://input
+            // exactly once; create() below reads the merged $_POST instead of
+            // parsing the body again.
+            //
+            // Not parsed here:
+            // - 'email': its raw body is consumed by the core create() path
+            //   (parent::create('email')), which must still read php://input.
+            // - form-encoded and multipart bodies: PHP has already put them in
+            //   $_POST, and php://input holds no JSON/XML to parse.
+            //
+            // Core validation is switched off at this point: the body still
+            // contains the plugin's own keys, which core would log as unexpected
+            // data, and core validation stores attachments, which must not
+            // happen before the plugin's checks below have passed.
+            $bodyParsed = false;
+            if (strcasecmp($format, 'email') !== 0 && !self::isFormRequestBody()) {
+                $data = $controller->getRequest($format, false);
+                if (is_array($data)) {
                     $_POST = array_merge($_POST, $data);
+                    $bodyParsed = true;
                 }
             }
 
@@ -306,19 +337,33 @@ class ApiEndpointsPlugin extends Plugin {
                 $deptId = $controller->validateDepartmentId($_POST['departmentId']);
                 // Map to 'deptId' for ExtendedTicketApiController::createTicket()
                 $_POST['deptId'] = $deptId;
-                // Remove original key to prevent osTicket core from flagging it
-                // as "Unexpected data received in API request"
                 unset($_POST['departmentId']);
             }
 
             // 3. Validate parentTicketNumber parameter (if provided)
-            // User provides the visible ticket NUMBER, we convert to internal ticket ID
-            // Note: Validation happens here, but parent-child relationship
-            // is set in ExtendedTicketApiController->createTicket() AFTER ticket creation
+            // The user provides the visible ticket NUMBER. We check the subticket
+            // permission and validate the parent here so an invalid parent fails
+            // fast, before the ticket is created. The NUMBER is left untouched in
+            // $_POST: ExtendedTicketApiController::createTicket() resolves it to the
+            // internal ticket ID once, after creation. Overwriting it with the
+            // resolved ID used to force a second, number-only lookup that fell back
+            // to an internal ticket ID (issue #19).
             if (isset($_POST['parentTicketNumber'])) {
                 $controller->requireSubticketPermissionForParent($key);
-                $parentId = $controller->validateParentTicketId($_POST['parentTicketNumber']);
-                $_POST['parentTicketNumber'] = $parentId; // Store the resolved ID
+                $controller->validateParentTicketId($_POST['parentTicketNumber']);
+            }
+
+            // 4. Run osTicket core's request validation on the core fields of a
+            // parsed body, as core's own create() does: it checks the request
+            // structure and cleans up and stores the attachments. The plugin's
+            // own keys are left out, because core does not know them.
+            if ($bodyParsed) {
+                $coreData = array_diff_key(
+                    $_POST,
+                    array_flip(ExtendedTicketApiController::PLUGIN_REQUEST_KEYS)
+                );
+                $controller->validate($coreData, $format, false);
+                $_POST = array_merge($_POST, $coreData);
             }
 
             // All validations passed - delegate to controller

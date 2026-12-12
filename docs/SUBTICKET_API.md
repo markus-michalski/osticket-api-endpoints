@@ -315,7 +315,7 @@ curl -X GET "https://your-osticket.com/api/tickets-subtickets-list.php/100.xml" 
 <?xml version="1.0"?>
 <response>
   <children>
-    <item>
+    <item name="0">
       <ticket_id>123</ticket_id>
       <number>ABC123</number>
       <subject>Child Ticket 1</subject>

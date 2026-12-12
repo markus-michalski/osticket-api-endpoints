@@ -270,7 +270,16 @@ class ApiBootstrap
     {
         if (is_array($data)) {
             if ($this->format === 'xml' && class_exists('XmlHelper')) {
-                $xml = XmlHelper::arrayToXml($data, 'response');
+                // XmlHelper::arrayToXml() throws on failure. A failed
+                // conversion must never be sent as a success response, so
+                // surface it through the same error path the rest of the
+                // API uses instead of emitting an empty body with status 200.
+                try {
+                    $xml = XmlHelper::arrayToXml($data, 'response');
+                } catch (Throwable $e) {
+                    self::logError($e);
+                    self::sendErrorResponse(500, 'Internal server error');
+                }
                 Http::response($code, $xml, 'application/xml');
             } else {
                 Http::response($code, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'application/json');

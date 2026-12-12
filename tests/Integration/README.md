@@ -9,7 +9,7 @@ Diese Integration Tests decken die beiden neuen API Endpoints ab:
 **Abgedeckte Szenarien:**
 
 - Successful ticket retrieval by NUMBER (primary lookup)
-- Ticket retrieval by ID (fallback wenn lookupByNumber() fehlschlägt)
+- Unbekannte Nummer ergibt 404, kein Rückfall auf die interne ID
 - 404 error wenn Ticket nicht gefunden wird
 - 401 error wenn API-Key keine READ permission hat
 - Backward compatibility mit canCreateTickets() permission
@@ -17,7 +17,7 @@ Diese Integration Tests decken die beiden neuen API Endpoints ab:
 - Tickets mit allen optionalen Feldern (staff, team, SLA, etc.)
 - Tickets ohne Thread (empty array)
 - Tickets mit internal notes (type = 'N')
-- Lookup priority: Number vor ID
+- Nummer, die der internen ID eines anderen Tickets entspricht, trifft das Ticket mit dieser Nummer
 
 **Gefundene Bugs die verhindert werden:**
 
@@ -78,7 +78,7 @@ composer test:coverage
 
 ### 1. Lookup Priority ist kritisch
 
-Beide Endpoints müssen ZUERST `lookupByNumber()` verwenden und nur als Fallback `lookup()` by ID nutzen. Dies ist wichtig weil Ticket-Numbers wie "123" auch als IDs interpretiert werden könnten.
+Beide Endpoints suchen das Ticket nur per `lookupByNumber()`. Es gibt keinen Rückfall auf `lookup()` per interner ID: Eine unbekannte oder vertippte Ticketnummer wie "123" würde sonst das fremde Ticket mit der internen ID 123 treffen. Eine unbekannte Nummer ergibt 404.
 
 ### 2. ThreadEntry hat KEIN getFormat()
 

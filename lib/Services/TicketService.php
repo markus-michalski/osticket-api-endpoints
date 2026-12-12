@@ -17,21 +17,19 @@ declare(strict_types=1);
 class TicketService
 {
     /**
-     * Get ticket by number or ID with full details including thread/messages
+     * Get ticket by number with full details including thread/messages
      *
-     * @param string|int $ticketIdentifier Ticket number (e.g. ABC-123-456) or ID
+     * @param string|int $ticketIdentifier Ticket number (e.g. ABC-123-456)
      * @return array Ticket data with all messages
      * @throws Exception if ticket not found (404)
      */
     public function getTicket(string|int $ticketIdentifier): array
     {
-        // Load ticket - try by number first (user provides ticket NUMBER like "781258")
+        // Load ticket by number only (user provides the ticket NUMBER like "781258").
+        // No fallback to internal ticket ID: a mistyped or already deleted number
+        // must not silently resolve to the unrelated ticket whose internal ID
+        // happens to equal that value (see issue #19).
         $ticket = Ticket::lookupByNumber((string)$ticketIdentifier);
-
-        // If not found by number, try by ID as fallback
-        if (!$ticket) {
-            $ticket = Ticket::lookup($ticketIdentifier);
-        }
 
         if (!$ticket) {
             throw new Exception('Ticket not found', 404);
@@ -185,19 +183,17 @@ class TicketService
     /**
      * Delete a ticket and all associated data
      *
-     * @param string|int $ticketIdentifier Ticket number or internal ticket ID
+     * @param string|int $ticketIdentifier Ticket number
      * @return string Deleted ticket number
      * @throws Exception 404 if ticket not found, 500 if deletion fails
      */
     public function deleteTicket(string|int $ticketIdentifier): string
     {
-        // Lookup ticket by number first
+        // Lookup ticket by number only (user provides the ticket NUMBER).
+        // No fallback to internal ticket ID: a mistyped or already deleted number
+        // must not silently delete the unrelated ticket whose internal ID happens
+        // to equal that value (see issue #19).
         $ticket = Ticket::lookupByNumber((string)$ticketIdentifier);
-
-        // Fallback to ID lookup
-        if (!$ticket) {
-            $ticket = Ticket::lookup($ticketIdentifier);
-        }
 
         if (!$ticket) {
             throw new Exception('Ticket not found', 404);

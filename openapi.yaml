@@ -102,7 +102,8 @@ paths:
       description: |
         Get full ticket details including all thread entries (messages, responses, notes).
 
-        Lookup logic: tries `lookupByNumber()` first, then falls back to `lookup()` (by ID).
+        The ticket is looked up by its ticket number only; an internal ticket ID is
+        not accepted. An unknown number returns 404.
       tags:
         - Ticket Management
       parameters:
@@ -623,16 +624,10 @@ components:
       name: number
       in: path
       required: true
-      description: Ticket number or internal ticket ID
+      description: Ticket number (not the internal ticket ID). An unknown number returns 404.
       schema:
         type: string
-      examples:
-        byNumber:
-          value: '781258'
-          summary: By ticket number
-        byId:
-          value: '123'
-          summary: By internal ID
+      example: '781258'
 
     responseFormat:
       name: format
@@ -754,12 +749,11 @@ components:
             - type: string
             - type: integer
           description: Department name (case-insensitive) or ID
-        parentTicketId:
-          oneOf:
-            - type: string
-            - type: integer
+        parentTicketNumber:
+          type: string
           description: |
-            Parent ticket number or ID (creates as subticket).
+            Parent ticket number (creates as subticket). An internal ticket ID is
+            not accepted; an unknown number returns 404.
             Requires the `can_manage_subtickets` permission; without it the
             request is rejected with 403.
         topicId:

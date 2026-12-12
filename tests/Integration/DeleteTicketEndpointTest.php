@@ -295,16 +295,19 @@ class DeleteTicketEndpointTest extends TestCase {
     }
 
     /**
-     * Test deleting ticket by ID (fallback behavior)
+     * Test that an unknown ticket number does NOT fall back to an internal ticket ID
      *
-     * Verifies that deletion works with ticket ID as well as number
+     * Regression test for #19: deleting a mistyped or already deleted ticket
+     * number such as "111" must not silently delete the unrelated ticket whose
+     * internal ID happens to equal 111. Lookup is by number only; an unknown
+     * number is a 404 and nothing is deleted.
      */
-    public function testDeleteTicketByIdAsFallback(): void {
-        // Setup: Create ticket
+    public function testUnknownNumberDoesNotFallBackToInternalId(): void {
+        // Setup: a ticket whose INTERNAL ID is 111, reachable only by its number
         $ticket = new Ticket([
             'id' => 111,
             'number' => '111111',
-            'subject' => 'Test Ticket',
+            'subject' => 'Unrelated ticket with internal ID 111',
             'dept_id' => 1
         ]);
         Ticket::$mockData[111] = $ticket;
@@ -316,15 +319,19 @@ class DeleteTicketEndpointTest extends TestCase {
         ]);
         API::$mockData['test-key'] = $apiKey;
 
-        // Execute: Delete by ID (not number)
+        // Execute: deleting the NUMBER "111" must not hit the ticket whose
+        // internal ID is 111.
         $controller = new ExtendedTicketApiController();
-        $result = $controller->deleteTicket('111');  // Use ID instead of number
 
-        // Assert: REFACTOR PHASE - Always returns ticket NUMBER (not ID)
-        $this->assertEquals('111111', $result);
+        try {
+            $controller->deleteTicket('111');
+            $this->fail('Expected a 404 exception for an unknown ticket number');
+        } catch (Exception $e) {
+            $this->assertEquals(404, $e->getCode());
+        }
 
-        // Assert: Ticket is removed
-        $this->assertNull(Ticket::lookup(111));
+        // Assert: the unrelated ticket with internal ID 111 is still present
+        $this->assertNotNull(Ticket::lookup(111));
     }
 
     /**

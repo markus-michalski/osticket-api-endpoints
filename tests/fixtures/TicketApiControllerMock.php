@@ -5,6 +5,60 @@
 class TicketApiController {
     protected $lastError = null;
 
+    /**
+     * Simulated parsed request body: the whole payload getRequest() returns.
+     *
+     * osTicket's real getRequest() reads php://input and parses it with a
+     * format-specific parser (JSON/XML/email). The test harness cannot feed
+     * php://input, so a test sets this to the already-parsed body it wants
+     * getRequest() to return. Null means "fall back to $_POST" (the default
+     * for the many tests that populate $_POST directly).
+     *
+     * @var array<string, mixed>|null
+     */
+    public static ?array $mockRequestBody = null;
+
+    /**
+     * Last response captured by the mock's response() method.
+     *
+     * The real ApiController::response() emits an HTTP response and exits.
+     * Capturing it lets tests assert on a successful create() (HTTP 201)
+     * instead of relying on the previously missing method throwing.
+     *
+     * @var array<string, mixed>|null
+     */
+    public static ?array $lastResponse = null;
+
+    /**
+     * Arguments of every getRequest() call: ['format' => ..., 'validate' => ...].
+     *
+     * @var list<array{format: string, validate: bool}>
+     */
+    public static array $getRequestCalls = [];
+
+    /**
+     * Arguments of every validate() call: ['data' => ..., 'format' => ..., 'strict' => ...].
+     *
+     * The real validate() checks the request structure against core's known
+     * keys (logging unknown ones) and stores the attachments.
+     *
+     * @var list<array{data: array<string, mixed>, format: string, strict: bool}>
+     */
+    public static array $validateCalls = [];
+
+    /**
+     * Format of every create() call that reached this (parent) class.
+     *
+     * @var list<string>
+     */
+    public static array $createCalls = [];
+
+    public static function resetCalls(): void {
+        self::$getRequestCalls = [];
+        self::$validateCalls = [];
+        self::$createCalls = [];
+    }
+
     public function requireApiKey() {
         // Return mock API key
         if (isset(API::$mockData['test-key'])) {
@@ -18,12 +72,34 @@ class TicketApiController {
         throw new Exception($message, $code);
     }
 
-    public function getRequest($format = 'json') {
-        // Return $_POST data for tests
+    public function getRequest($format, $validate = true) {
+        // Mirror osTicket: when a request body was parsed, return it. Tests
+        // that do not simulate a body fall back to $_POST.
+        self::$getRequestCalls[] = ['format' => $format, 'validate' => $validate];
+        if (self::$mockRequestBody !== null) {
+            return self::$mockRequestBody;
+        }
         return $_POST;
     }
 
+    public function response($code, $content = false, $contentType = 'text/plain', $charset = 'UTF-8') {
+        // Capture instead of emitting-and-exiting like the real controller.
+        self::$lastResponse = [
+            'code' => $code,
+            'content' => $content,
+            'contentType' => $contentType,
+            'charset' => $charset,
+        ];
+    }
+
+    public function validate(&$data, $format, $strict = true) {
+        self::$validateCalls[] = ['data' => $data, 'format' => $format, 'strict' => $strict];
+        return true;
+    }
+
     public function create($format) {
+        self::$createCalls[] = $format;
+
         // Parse data from $_POST
         $data = $_POST;
 
