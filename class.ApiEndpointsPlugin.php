@@ -276,12 +276,22 @@ class ApiEndpointsPlugin extends Plugin {
 
         // Validate and process extended parameters BEFORE ticket creation
         try {
-            // Parse JSON body if Content-Type is application/json
-            if (isset($_SERVER['CONTENT_TYPE']) &&
-                strpos($_SERVER['CONTENT_TYPE'], 'application/json') !== false) {
-                $body = file_get_contents('php://input');
-                $data = json_decode($body, true);
-                if ($data) {
+            // Parse the request body with osTicket's format-specific parser and
+            // merge it into $_POST. This route replaces osTicket's own
+            // ^/tickets\.(xml|json|email)$ route, so it must support the same
+            // body formats. The previous code only parsed a JSON body (sniffed
+            // from Content-Type), so an XML body on POST /tickets.xml was never
+            // parsed and ticket creation failed. getRequest($format) reads
+            // php://input exactly once; create() below reads the merged $_POST
+            // instead of parsing the body again.
+            //
+            // The 'email' format is left untouched: it carries no extended
+            // parameters and its raw body is consumed by the core create() path
+            // (parent::create('email')), which must still be able to read
+            // php://input itself.
+            if (strcasecmp($format, 'email') !== 0) {
+                $data = $controller->getRequest($format);
+                if (is_array($data)) {
                     $_POST = array_merge($_POST, $data);
                 }
             }

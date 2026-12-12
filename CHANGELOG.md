@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Ticket update ignored the priority. `openapi.yaml` documented a `priority` field, but `update()` had no branch for it, so the request succeeded and the priority stayed unchanged. The update now accepts `priorityId` (name or ID, e.g. `High` or `4`) and `priority` as alias, writes it through the ticket form like osTicket core does, and refreshes the search view. Unknown names return 404, a ticket form without priority field returns 400.
+- `POST /tickets.xml` ignored the XML request body. The plugin takes over this route from osTicket core but only parsed JSON bodies, so ticket creation via XML failed with validation errors. The body is now parsed with osTicket's own parser for the requested format (JSON or XML); `email` is unchanged. (#18)
 
 ### Security
 - Nothing yet

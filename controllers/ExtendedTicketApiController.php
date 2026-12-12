@@ -142,8 +142,8 @@ class ExtendedTicketApiController extends TicketApiController {
 
         // Get request body data
         // NOTE: We use $_POST directly because handleTicketCreation() has already
-        // parsed the JSON body and merged it into $_POST. We cannot call getRequest()
-        // again because php://input can only be read once!
+        // parsed the request body (via getRequest()) and merged it into $_POST.
+        // We cannot call getRequest() again because php://input can only be read once!
         $data = $_POST;
 
         $ticket = $this->createTicket($data);
