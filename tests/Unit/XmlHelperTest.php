@@ -11,8 +11,9 @@ require_once __DIR__ . '/../../lib/XmlHelper.php';
 /**
  * Unit tests for XmlHelper::arrayToXml()
  *
- * Covers invalid element names (keys with spaces), special characters,
- * numeric keys, nested arrays, and the failure/throw path.
+ * Covers invalid element names (keys with spaces), non-ASCII names, special
+ * characters, control characters and invalid UTF-8, numeric keys, nested
+ * arrays, and the failure/throw path.
  */
 #[CoversClass(XmlHelper::class)]
 class XmlHelperTest extends TestCase
@@ -103,6 +104,60 @@ class XmlHelperTest extends TestCase
 
         $parsed = new SimpleXMLElement($xml);
         $this->assertSame('', (string)$parsed->closed);
+    }
+
+    #[Test]
+    public function keysWithNonAsciiLettersStayElementNames(): void
+    {
+        // Names such as "Büro" are valid XML element names; they keep the
+        // plain element form they always had.
+        $data = ['by_department' => ['Büro' => 1, 'Ärger' => 2, 'Sales' => 3]];
+
+        $xml = XmlHelper::arrayToXml($data, 'response');
+
+        $parsed = new SimpleXMLElement($xml);
+        $this->assertSame('1', (string)$parsed->by_department->{'Büro'});
+        $this->assertSame('2', (string)$parsed->by_department->{'Ärger'});
+        $this->assertSame('3', (string)$parsed->by_department->Sales);
+        $this->assertCount(0, $parsed->by_department->item);
+    }
+
+    #[Test]
+    public function controlCharacterInKeyIsReplacedAndXmlStaysWellFormed(): void
+    {
+        $xml = XmlHelper::arrayToXml(['by_department' => ["IT\x01Dept" => 4]], 'response');
+
+        $parsed = new SimpleXMLElement($xml);
+        $this->assertSame("IT\u{FFFD}Dept", (string)$parsed->by_department->item['name']);
+        $this->assertSame('4', (string)$parsed->by_department->item);
+    }
+
+    #[Test]
+    public function controlCharacterInValueIsReplacedNotDropped(): void
+    {
+        $xml = XmlHelper::arrayToXml(['message' => "a\x01b\tc"], 'response');
+
+        $parsed = new SimpleXMLElement($xml);
+        $this->assertSame("a\u{FFFD}b\tc", (string)$parsed->message);
+    }
+
+    #[Test]
+    public function invalidUtf8InValueIsReplacedNotDropped(): void
+    {
+        $xml = XmlHelper::arrayToXml(['message' => "A & B caf\xE9"], 'response');
+
+        $parsed = new SimpleXMLElement($xml);
+        $this->assertSame("A & B caf\u{FFFD}", (string)$parsed->message);
+    }
+
+    #[Test]
+    public function invalidUtf8InKeyIsCarriedAsCleanedNameAttribute(): void
+    {
+        $xml = XmlHelper::arrayToXml(['by_department' => ["Caf\xE9" => 7]], 'response');
+
+        $parsed = new SimpleXMLElement($xml);
+        $this->assertSame("Caf\u{FFFD}", (string)$parsed->by_department->item['name']);
+        $this->assertSame('7', (string)$parsed->by_department->item);
     }
 
     #[Test]

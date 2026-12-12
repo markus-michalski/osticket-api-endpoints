@@ -21,8 +21,9 @@ class XmlHelper {
      * Array keys that are not valid XML element names (for example
      * department names with spaces such as "IT Support", or numeric keys)
      * are emitted with a fixed "item" element name and the original key
-     * preserved in a "name" attribute. This guarantees well-formed XML for
-     * arbitrary key values.
+     * preserved in a "name" attribute. In keys and values, invalid UTF-8 and
+     * characters that XML 1.0 does not allow (such as control characters) are
+     * replaced with U+FFFD, so the output is well-formed for any input.
      *
      * @param array $data Data to convert
      * @param string $rootElement Root element name
@@ -79,17 +80,21 @@ class XmlHelper {
             } else {
                 // Handle null values and escape for XML safety
                 $safeValue = $value !== null
-                    ? htmlspecialchars((string)$value, ENT_XML1 | ENT_QUOTES, 'UTF-8')
+                    ? htmlspecialchars(self::toXmlText((string)$value), ENT_XML1 | ENT_QUOTES, 'UTF-8')
                     : '';
                 $subnode = $xml->addChild($elementName, $safeValue);
             }
 
-            // addAttribute() escapes the value itself, so pass the raw key.
-            if ($nameAttribute !== null && $subnode instanceof SimpleXMLElement) {
-                $subnode->addAttribute('name', $nameAttribute);
+            if (!$subnode instanceof SimpleXMLElement) {
+                throw new RuntimeException("Failed to add XML element '$elementName'", 500);
             }
 
-            if (is_array($value) && $subnode instanceof SimpleXMLElement) {
+            // addAttribute() escapes the value itself, so pass the cleaned key.
+            if ($nameAttribute !== null) {
+                $subnode->addAttribute('name', self::toXmlText($nameAttribute));
+            }
+
+            if (is_array($value)) {
                 self::arrayToXmlRecursive($value, $subnode);
             }
         }
@@ -99,14 +104,49 @@ class XmlHelper {
      * Whether a string is a valid XML element name
      *
      * Uses a conservative subset of the XML Name production: a name must
-     * start with a letter or underscore and may contain letters, digits,
-     * hyphens, periods and underscores. Anything else is treated as invalid
-     * so it is safely carried as an attribute value instead.
+     * start with a letter (any script) or underscore and may contain letters,
+     * digits, hyphens, periods and underscores. Anything else, and any string
+     * that is not valid UTF-8, is treated as invalid so it is safely carried
+     * as an attribute value instead.
      *
      * @param string $name Candidate element name
      * @return bool
      */
     private static function isValidElementName(string $name): bool {
-        return preg_match('/^[A-Za-z_][A-Za-z0-9_.\-]*$/', $name) === 1;
+        return preg_match('/^[\p{L}_][\p{L}\p{N}_.\-]*$/u', $name) === 1;
+    }
+
+    /**
+     * Make a string safe as XML character data
+     *
+     * Invalid UTF-8 sequences and characters that XML 1.0 does not allow
+     * (control characters other than tab, line feed and carriage return,
+     * surrogates, U+FFFE, U+FFFF) are replaced with U+FFFD. Escaping of
+     * markup characters is left to the caller.
+     *
+     * @param string $text Text to clean
+     * @return string Valid UTF-8 containing only XML 1.0 characters
+     * @throws RuntimeException If the text cannot be cleaned
+     */
+    private static function toXmlText(string $text): string {
+        if (preg_match('//u', $text) !== 1) {
+            // ENT_SUBSTITUTE replaces invalid code unit sequences with U+FFFD;
+            // decoding afterwards restores the original markup characters.
+            $text = htmlspecialchars_decode(
+                htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE | ENT_XML1, 'UTF-8'),
+                ENT_NOQUOTES | ENT_XML1
+            );
+        }
+
+        $clean = preg_replace(
+            '/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u',
+            "\u{FFFD}",
+            $text
+        );
+        if ($clean === null) {
+            throw new RuntimeException('Failed to clean text for XML', 500);
+        }
+
+        return $clean;
     }
 }

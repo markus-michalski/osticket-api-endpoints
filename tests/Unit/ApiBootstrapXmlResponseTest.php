@@ -57,6 +57,7 @@ class ApiBootstrapXmlResponseTest extends TestCase
         // Body must be well-formed XML.
         $parsed = new SimpleXMLElement(Http::$lastResponse['content']);
         $this->assertSame('5', (string)$parsed->by_department->item);
+        $this->assertSame('IT Support', (string)$parsed->by_department->item['name']);
     }
 
     #[Test]
