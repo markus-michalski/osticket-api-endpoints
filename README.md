@@ -35,7 +35,7 @@ Extends osTicket's REST API with powerful endpoints for advanced ticket manageme
 
 Thanks to everyone who has contributed fixes and features:
 
-- [@studio-prisma](https://github.com/studio-prisma) — ticket-creation authentication fix, subticket plugin resolution fix, bootstrap exception handling fix, ticket stats cast fix
+- [@studio-prisma](https://github.com/studio-prisma) — ticket-creation authentication fix, subticket plugin resolution fix, bootstrap exception handling fix, ticket stats cast fix, ticket update priority fix
 - [@ianice-lng](https://github.com/ianice-lng) — email filter for the ticket search endpoint
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) if you'd like to contribute too.
