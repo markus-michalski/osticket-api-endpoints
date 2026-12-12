@@ -36,6 +36,24 @@ require_once __DIR__ . '/../lib/Enums/Permission.php';
  */
 class ExtendedTicketApiController extends TicketApiController {
 
+    /**
+     * Request keys that only this plugin understands.
+     *
+     * osTicket core's request structure does not know them, so they are kept
+     * away from core validation (which logs every unknown key as
+     * "Unexpected data received in API request") and removed before the data
+     * reaches core's createTicket().
+     */
+    public const PLUGIN_REQUEST_KEYS = [
+        'parentTicketNumber',
+        'deptId',
+        'departmentId',
+        'format',
+        'noteFormat',
+        'note',
+        'noteTitle',
+    ];
+
     private TicketValidatorService $validator;
     private PermissionChecker $permissionChecker;
     private TicketService $ticketService;
@@ -174,18 +192,9 @@ class ExtendedTicketApiController extends TicketApiController {
         $parentTicketNumber = $data['parentTicketNumber'] ?? null;
         $deptId = $data['deptId'] ?? null;
 
-        // Remove all plugin-specific fields before passing to osTicket core.
-        // This prevents "Unexpected data received in API request" warnings
-        // from osTicket's validateRequestStructure().
-        unset(
-            $data['parentTicketNumber'],
-            $data['deptId'],
-            $data['departmentId'],
-            $data['format'],
-            $data['noteFormat'],
-            $data['note'],
-            $data['noteTitle']
-        );
+        // Remove all plugin-specific fields before passing to osTicket core,
+        // which does not know them.
+        $data = array_diff_key($data, array_flip(self::PLUGIN_REQUEST_KEYS));
 
         // Call parent to create the ticket
         $ticket = parent::createTicket($data, $source);

@@ -6,7 +6,7 @@ class TicketApiController {
     protected $lastError = null;
 
     /**
-     * Simulated parsed request body, keyed by nothing (single payload).
+     * Simulated parsed request body: the whole payload getRequest() returns.
      *
      * osTicket's real getRequest() reads php://input and parses it with a
      * format-specific parser (JSON/XML/email). The test harness cannot feed
@@ -29,6 +29,36 @@ class TicketApiController {
      */
     public static ?array $lastResponse = null;
 
+    /**
+     * Arguments of every getRequest() call: ['format' => ..., 'validate' => ...].
+     *
+     * @var list<array{format: string, validate: bool}>
+     */
+    public static array $getRequestCalls = [];
+
+    /**
+     * Arguments of every validate() call: ['data' => ..., 'format' => ..., 'strict' => ...].
+     *
+     * The real validate() checks the request structure against core's known
+     * keys (logging unknown ones) and stores the attachments.
+     *
+     * @var list<array{data: array<string, mixed>, format: string, strict: bool}>
+     */
+    public static array $validateCalls = [];
+
+    /**
+     * Format of every create() call that reached this (parent) class.
+     *
+     * @var list<string>
+     */
+    public static array $createCalls = [];
+
+    public static function resetCalls(): void {
+        self::$getRequestCalls = [];
+        self::$validateCalls = [];
+        self::$createCalls = [];
+    }
+
     public function requireApiKey() {
         // Return mock API key
         if (isset(API::$mockData['test-key'])) {
@@ -42,10 +72,10 @@ class TicketApiController {
         throw new Exception($message, $code);
     }
 
-    public function getRequest($format = 'json') {
-        // Mirror osTicket: when a request body was parsed, return it; the
-        // format is accepted for parity with the real signature. Tests that
-        // do not simulate a body fall back to $_POST.
+    public function getRequest($format, $validate = true) {
+        // Mirror osTicket: when a request body was parsed, return it. Tests
+        // that do not simulate a body fall back to $_POST.
+        self::$getRequestCalls[] = ['format' => $format, 'validate' => $validate];
         if (self::$mockRequestBody !== null) {
             return self::$mockRequestBody;
         }
@@ -62,7 +92,14 @@ class TicketApiController {
         ];
     }
 
+    public function validate(&$data, $format, $strict = true) {
+        self::$validateCalls[] = ['data' => $data, 'format' => $format, 'strict' => $strict];
+        return true;
+    }
+
     public function create($format) {
+        self::$createCalls[] = $format;
+
         // Parse data from $_POST
         $data = $_POST;
 
