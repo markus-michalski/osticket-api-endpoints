@@ -78,7 +78,7 @@ composer test:coverage
 
 ### 1. Lookup Priority ist kritisch
 
-Beide Endpoints müssen ZUERST `lookupByNumber()` verwenden und nur als Fallback `lookup()` by ID nutzen. Dies ist wichtig weil Ticket-Numbers wie "123" auch als IDs interpretiert werden könnten.
+Beide Endpoints suchen das Ticket nur per `lookupByNumber()`. Es gibt keinen Rückfall auf `lookup()` per interner ID: Eine unbekannte oder vertippte Ticketnummer wie "123" würde sonst das fremde Ticket mit der internen ID 123 treffen. Eine unbekannte Nummer ergibt 404.
 
 ### 2. ThreadEntry hat KEIN getFormat()
 

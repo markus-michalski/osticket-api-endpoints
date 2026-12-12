@@ -639,9 +639,10 @@ class UpdateTicketEndpointTest extends TestCase {
     }
 
     /**
-     * Test that update validates parent ticket by number first, then by ID
+     * Test that update looks up the parent ticket by its number
      *
-     * This verifies the correct lookup priority for parentTicketNumber.
+     * parentTicketNumber is resolved by ticket number only; an internal
+     * ticket ID is not accepted.
      */
     public function testParentTicketLookupPriorityNumberBeforeId(): void {
         // Setup: Parent ticket

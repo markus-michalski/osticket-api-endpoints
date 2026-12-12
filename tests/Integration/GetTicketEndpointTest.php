@@ -439,10 +439,10 @@ class GetTicketEndpointTest extends TestCase {
     }
 
     /**
-     * Test lookup priority: Number > ID
+     * Test lookup by number when the number equals another ticket's ID
      *
-     * This test ensures that lookupByNumber() is called FIRST,
-     * and lookup() is only used as a fallback.
+     * The ticket whose NUMBER matches is returned, never the ticket whose
+     * internal ID happens to equal that value (there is no ID lookup).
      */
     public function testLookupPriorityNumberBeforeId(): void {
         // Setup: Create TWO different tickets with same ID but different number
