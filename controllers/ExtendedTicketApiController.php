@@ -46,6 +46,9 @@ class ExtendedTicketApiController extends TicketApiController {
      */
     private bool $skipApiKeyValidation = false;
 
+    /** Query parameters of the search endpoint; each takes a single value */
+    private const SEARCH_PARAMETERS = ['query', 'status', 'department', 'email', 'sort', 'limit', 'offset'];
+
     /**
      * Initialize controller with extracted services
      */
@@ -59,14 +62,16 @@ class ExtendedTicketApiController extends TicketApiController {
     /**
      * Override API key validation to use Wildcard logic
      *
-     * Uses WildcardApiController for validation if available,
-     * otherwise falls back to standard ApiController
+     * Uses WildcardApiController for validation while the API Key Wildcard
+     * plugin is active, otherwise the standard ApiController
      */
     function requireApiKey() {
-        // Try to use Wildcard API validation if plugin is available
-        if (file_exists(INCLUDE_DIR . 'plugins/api-key-wildcard/api.wildcard.inc.php')) {
-            require_once INCLUDE_DIR . 'plugins/api-key-wildcard/api.wildcard.inc.php';
-            if (class_exists('WildcardApiController')) {
+        if ($this->isWildcardPluginActive()) {
+            $file = INCLUDE_DIR . 'plugins/api-key-wildcard/api.wildcard.inc.php';
+            if (!class_exists('WildcardApiController', false) && is_file($file)) {
+                require_once $file;
+            }
+            if (class_exists('WildcardApiController', false)) {
                 $validator = new \WildcardApiController();
                 return $validator->requireApiKey();
             }
@@ -74,6 +79,37 @@ class ExtendedTicketApiController extends TicketApiController {
 
         // Fallback to standard API validation
         return parent::requireApiKey();
+    }
+
+    /**
+     * Whether the API Key Wildcard plugin is active with an enabled instance
+     *
+     * Installed files alone are not enough: a disabled plugin keeps its files.
+     * The plugin must be active, and since osTicket 1.17 at least one of its
+     * instances must be enabled.
+     *
+     * @return bool
+     */
+    private function isWildcardPluginActive(): bool
+    {
+        if (!class_exists('PluginManager')) {
+            return false;
+        }
+
+        foreach (PluginManager::allActive() as $plugin) {
+            if (!is_a($plugin, 'ApiKeyWildcardPlugin')) {
+                continue;
+            }
+            if (!method_exists($plugin, 'getActiveInstances')) {
+                return true;
+            }
+            $instances = $plugin->getActiveInstances();
+            if (is_object($instances) && method_exists($instances, 'count') && $instances->count() > 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -219,105 +255,123 @@ class ExtendedTicketApiController extends TicketApiController {
             throw new Exception('Ticket not found', 404);
         }
 
+        // Validate every requested change first, so a rejected field leaves
+        // the ticket untouched
+        $deptId = isset($data['departmentId'])
+            ? $this->validator->validateDepartmentId($data['departmentId'])
+            : null;
+
+        $topicId = isset($data['topicId'])
+            ? $this->validator->validateTopicId($data['topicId'])
+            : null;
+
+        // User provides ticket NUMBER, we convert to internal ID
+        $parentId = null;
+        if (isset($data['parentTicketNumber'])) {
+            if (!$skipPermissionCheck) {
+                $this->requireSubticketPermissionForParent($key);
+            }
+            $parentId = $this->validator->validateParentTicketId($data['parentTicketNumber']);
+        }
+
+        $statusId = isset($data['statusId'])
+            ? $this->validator->validateStatusId($data['statusId'])
+            : null;
+
+        $slaId = isset($data['slaId'])
+            ? $this->validator->validateSlaId($data['slaId'])
+            : null;
+
+        // The agent needs access to the department the ticket ends up in
+        $staffId = isset($data['staffId'])
+            ? $this->validator->validateStaffId($data['staffId'], (int)($deptId ?? $ticket->getDeptId()))
+            : null;
+
+        $updateDueDate = array_key_exists('dueDate', $data);
+        $validatedDueDate = $updateDueDate
+            ? $this->validator->validateDueDate($data['dueDate'])
+            : null;
+
+        $note = $data['note'] ?? null;
+        if ($note !== null && !is_string($note)) {
+            throw new Exception('Invalid value for parameter \'note\'', 400);
+        }
+        $noteFormat = 'markdown';
+        if (isset($data['noteFormat'])) {
+            if (!is_string($data['noteFormat'])) {
+                throw new Exception('Invalid value for parameter \'noteFormat\'', 400);
+            }
+            $noteFormat = $this->validator->validateFormat($data['noteFormat']);
+        }
+
+        // Apply the validated changes
         $updated = false;
 
-        // Update departmentId if provided
-        if (isset($data['departmentId'])) {
-            $deptId = $this->validator->validateDepartmentId($data['departmentId']);
-            if ($ticket->getDeptId() != $deptId) {
-                if ($ticket->setDeptId($deptId)) {
-                    $updated = true;
-                }
+        if ($deptId !== null && $ticket->getDeptId() != $deptId) {
+            if ($ticket->setDeptId($deptId)) {
+                $updated = true;
             }
         }
 
-        // Update topicId (Help Topic) if provided
-        if (isset($data['topicId'])) {
-            $topicId = $this->validator->validateTopicId($data['topicId']);
-            if ($ticket->getTopicId() != $topicId) {
-                // Direct DB update via ht array (topic_id field)
-                $ticket->ht['topic_id'] = $topicId;
-                if ($ticket->save()) {
-                    $updated = true;
-                }
+        if ($topicId !== null && $ticket->getTopicId() != $topicId) {
+            // Direct DB update via ht array (topic_id field)
+            $ticket->ht['topic_id'] = $topicId;
+            if ($ticket->save()) {
+                $updated = true;
             }
         }
 
-        // Update parentTicketNumber (set as subticket) if provided
-        // User provides ticket NUMBER, we convert to internal ID
-        if (isset($data['parentTicketNumber'])) {
-            $parentId = $this->validator->validateParentTicketId($data['parentTicketNumber']);
-            // Check if not already a child of this parent
-            if ($ticket->getPid() != $parentId) {
-                if (method_exists($ticket, 'setPid')) {
-                    $ticket->setPid($parentId);
-                    $ticket->save();
-                    $updated = true;
-                }
+        // Set as subticket unless already a child of this parent
+        if ($parentId !== null && $ticket->getPid() != $parentId) {
+            if (method_exists($ticket, 'setPid')) {
+                $ticket->setPid($parentId);
+                $ticket->save();
+                $updated = true;
             }
         }
 
-        // Update statusId if provided
-        if (isset($data['statusId'])) {
-            $statusId = $this->validator->validateStatusId($data['statusId']);
-            if ($ticket->getStatusId() != $statusId) {
-                if ($ticket->setStatus($statusId)) {
-                    $updated = true;
-                }
+        if ($statusId !== null && $ticket->getStatusId() != $statusId) {
+            if ($ticket->setStatus($statusId)) {
+                $updated = true;
             }
         }
 
-        // Update slaId if provided
-        if (isset($data['slaId'])) {
-            $slaId = $this->validator->validateSlaId($data['slaId']);
-            if ($ticket->getSLAId() != $slaId) {
-                if ($ticket->setSLAId($slaId)) {
-                    $updated = true;
-                }
+        if ($slaId !== null && $ticket->getSLAId() != $slaId) {
+            if ($ticket->setSLAId($slaId)) {
+                $updated = true;
             }
         }
 
-        // Update staffId (assign to staff) if provided
-        if (isset($data['staffId'])) {
-            $staffId = $this->validator->validateStaffId($data['staffId']);
-            if ($ticket->getStaffId() != $staffId) {
-                if ($ticket->setStaffId($staffId)) {
-                    $updated = true;
-                }
+        if ($staffId !== null && $ticket->getStaffId() != $staffId) {
+            if ($ticket->setStaffId($staffId)) {
+                $updated = true;
             }
         }
 
-        // Update dueDate if provided
-        if (array_key_exists('dueDate', $data)) {
-            $validatedDueDate = $this->validator->validateDueDate($data['dueDate']);
+        // Only update if different (normalize both for comparison)
+        if ($updateDueDate && $validatedDueDate !== $ticket->getDueDate()) {
+            // osTicket uses VerySimpleModel ORM - must set as property, not via ht array
+            // Setting $ticket->duedate marks it as "dirty" for save()
+            $ticket->duedate = $validatedDueDate;
 
-            // Only update if different (normalize both for comparison)
-            $currentDueDate = $ticket->getDueDate();
-            if ($validatedDueDate !== $currentDueDate) {
-                // osTicket uses VerySimpleModel ORM - must set as property, not via ht array
-                // Setting $ticket->duedate marks it as "dirty" for save()
-                $ticket->duedate = $validatedDueDate;
-
-                // Clear overdue flag if setting a future due date
-                if ($validatedDueDate !== null && $ticket->isOverdue()) {
-                    $dueDateTimestamp = strtotime($validatedDueDate);
-                    if ($dueDateTimestamp > time()) {
-                        $ticket->clearOverdue(false);
-                    }
+            // Clear overdue flag if setting a future due date
+            if ($validatedDueDate !== null && $ticket->isOverdue()) {
+                $dueDateTimestamp = strtotime($validatedDueDate);
+                if ($dueDateTimestamp > time()) {
+                    $ticket->clearOverdue(false);
                 }
+            }
 
-                if ($ticket->save()) {
-                    $updated = true;
-                }
+            if ($ticket->save()) {
+                $updated = true;
             }
         }
 
         // Post internal note if provided (internal staff note)
-        if (isset($data['note']) && trim($data['note']) !== '') {
+        if ($note !== null && trim($note) !== '') {
             $errors = [];
 
-            // Determine format (default: markdown)
-            $format = $data['noteFormat'] ?? 'markdown';
+            $format = $noteFormat;
 
             // CRITICAL: Set $_POST['format'] so Markdown-Support Plugin can intercept
             // The plugin listens to 'threadentry.created' signal and checks $_POST['format']
@@ -351,6 +405,23 @@ class ExtendedTicketApiController extends TicketApiController {
         }
 
         return $ticket;
+    }
+
+    /**
+     * Setting a parent ticket changes subticket links, which needs the
+     * subticket permission in addition to create/update.
+     *
+     * Checked before the parent lookup, so the answer does not depend on
+     * whether the given ticket number exists.
+     *
+     * @param API $key The API key of the request
+     * @throws Exception 403 if the key lacks the subticket permission
+     */
+    public function requireSubticketPermissionForParent(API $key): void
+    {
+        if (!$this->permissionChecker->has($key, Permission::ManageSubtickets)) {
+            throw new Exception(Permission::ManageSubtickets->unauthorizedMessage(), 403);
+        }
     }
 
     // =========================================================================
@@ -478,9 +549,9 @@ class ExtendedTicketApiController extends TicketApiController {
      * Validate staff ID
      * @deprecated Use TicketValidatorService::getInstance()->validateStaffId() directly
      */
-    public function validateStaffId(int|string $staffId): int
+    public function validateStaffId(int|string $staffId, ?int $deptId = null): int
     {
-        return $this->validator->validateStaffId($staffId);
+        return $this->validator->validateStaffId($staffId, $deptId);
     }
 
     // =========================================================================
@@ -647,6 +718,12 @@ class ExtendedTicketApiController extends TicketApiController {
         // Get API key and check SEARCH permission
         $key = $this->requireApiKey();
         $this->requireSearchPermission($key);
+
+        foreach (self::SEARCH_PARAMETERS as $name) {
+            if (isset($params[$name]) && !is_scalar($params[$name])) {
+                throw new Exception("Invalid value for parameter '$name'", 400);
+            }
+        }
 
         // Delegate to TicketService
         return $this->ticketService->searchTickets($params);

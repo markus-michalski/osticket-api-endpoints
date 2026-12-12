@@ -17,6 +17,15 @@ info:
     All endpoints require an **API Key** sent via the `X-API-Key` header.
     Each key has granular permissions configured in the osTicket Admin Panel.
 
+    While the plugin is disabled, all endpoints answer `404 Not found`.
+
+    ## Errors
+
+    Client errors (4xx) and `501` (optional plugin not available) return a
+    descriptive message. Other server errors return the generic message
+    `Internal server error`, errors without an HTTP status code `400` with
+    `Request could not be processed`; details are written to the server log.
+
     ## Response Formats
 
     Most GET endpoints support `.json` and `.xml` via the URL extension.
@@ -326,6 +335,8 @@ paths:
       description: |
         Retrieve the parent ticket of a child ticket (subticket).
         Returns `{"parent": null}` if the ticket has no parent.
+
+        Requires the `can_manage_subtickets` and `can_read_tickets` permissions.
       tags:
         - Subticket Management
       parameters:
@@ -369,6 +380,8 @@ paths:
         Retrieve all child tickets (subtickets) of a parent ticket.
         Returns `{"children": []}` if no subtickets exist.
         Only returns direct children (no grandchildren).
+
+        Requires the `can_manage_subtickets` and `can_read_tickets` permissions.
       tags:
         - Subticket Management
       parameters:
@@ -535,9 +548,8 @@ paths:
         Download a ticket attachment by file ID. Returns file metadata and
         Base64-encoded file content.
 
-        **Security:** The endpoint verifies that the file ID belongs to a ticket
-        attachment (via `ost_ticket_attachment` table) before serving content.
-        Arbitrary `ost_file` access is not possible.
+        Only files attached to a thread entry of a ticket are served. Files
+        attached to other objects (tasks, FAQs, canned responses) return 403.
 
         **File size:** Suitable for files up to ~10 MB. For very large files,
         consider downloading directly from the osTicket web interface.
@@ -576,7 +588,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: File not linked to a ticket attachment
+          description: File is not attached to a ticket
           content:
             application/json:
               schema:
@@ -746,7 +758,10 @@ components:
           oneOf:
             - type: string
             - type: integer
-          description: Parent ticket number or ID (creates as subticket)
+          description: |
+            Parent ticket number or ID (creates as subticket).
+            Requires the `can_manage_subtickets` permission; without it the
+            request is rejected with 403.
         topicId:
           type: integer
           description: Help Topic ID
@@ -784,7 +799,10 @@ components:
           oneOf:
             - type: string
             - type: integer
-          description: Status name (case-insensitive) or ID
+          description: |
+            Status name (case-insensitive) or ID. Only statuses in the
+            `open` or `closed` state can be set; archived or deleted
+            statuses are rejected with 400.
           examples:
             - 'Resolved'
             - 3
@@ -805,7 +823,10 @@ components:
           oneOf:
             - type: string
             - type: integer
-          description: Staff username or ID
+          description: |
+            Staff username or ID. The agent must be active and have access
+            to the ticket's department (after a `departmentId` change in the
+            same request); otherwise 400.
         priority:
           oneOf:
             - type: string
@@ -819,7 +840,10 @@ components:
           description: Due date (ISO 8601). Set to `null` to clear.
         parentTicketNumber:
           type: string
-          description: Parent ticket number (makes this a subticket)
+          description: |
+            Parent ticket number (makes this a subticket).
+            Requires the `can_manage_subtickets` permission; without it the
+            request is rejected with 403.
         note:
           type: string
           description: Internal note (visible to staff only)

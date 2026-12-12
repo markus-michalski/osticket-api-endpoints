@@ -3,7 +3,7 @@
  * Attachment Service
  *
  * Handles attachment download with security validation.
- * Ensures file_id belongs to a ticket thread entry before serving content.
+ * Serves a file only if it is attached to a thread entry of a ticket.
  */
 
 declare(strict_types=1);
@@ -29,17 +29,8 @@ class AttachmentService
             throw new Exception('Invalid file ID', 400);
         }
 
-        // Security: Verify file belongs to a ticket attachment (not arbitrary ost_file access)
-        if (defined('ATTACHMENT_TABLE')) {
-            $sql = sprintf(
-                "SELECT 1 FROM %s WHERE file_id = %d LIMIT 1",
-                ATTACHMENT_TABLE,
-                $fileId
-            );
-            $result = db_query($sql);
-            if (!$result || !db_fetch_array($result)) {
-                throw new Exception('Attachment not accessible', 403);
-            }
+        if (!$this->isTicketAttachment($fileId)) {
+            throw new Exception('Attachment not accessible', 403);
         }
 
         // Load file object
@@ -61,6 +52,38 @@ class AttachmentService
             'size' => (int)$file->getSize(),
             'content' => base64_encode($content),
         ];
+    }
+
+    /**
+     * Whether the file is attached to a thread entry of a ticket
+     *
+     * Files attached to other objects (tasks, FAQs, canned responses) are
+     * not served. Without the table names nothing can be verified, so the
+     * check fails closed.
+     *
+     * @param int $fileId The file ID
+     * @return bool
+     */
+    private function isTicketAttachment(int $fileId): bool
+    {
+        if (!defined('ATTACHMENT_TABLE') || !defined('THREAD_ENTRY_TABLE') || !defined('THREAD_TABLE')) {
+            return false;
+        }
+
+        $sql = sprintf(
+            "SELECT 1 FROM %s a"
+            . " JOIN %s e ON e.id = a.object_id"
+            . " JOIN %s t ON t.id = e.thread_id"
+            . " WHERE a.file_id = %d AND a.type = 'H' AND t.object_type = 'T'"
+            . " LIMIT 1",
+            ATTACHMENT_TABLE,
+            THREAD_ENTRY_TABLE,
+            THREAD_TABLE,
+            $fileId
+        );
+        $result = db_query($sql);
+
+        return $result && db_fetch_array($result);
     }
 
     // =========================================================================

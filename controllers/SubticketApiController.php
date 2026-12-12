@@ -19,6 +19,11 @@ class SubticketApiController extends ExtendedTicketApiController {
     private $testApiKey = null;
 
     /**
+     * @var API|null API key of the current request, resolved once
+     */
+    private $requestApiKey = null;
+
+    /**
      * Set API key for testing (bypasses requireApiKey())
      *
      * SECURITY WARNING: This method should ONLY be used in test environment!
@@ -51,13 +56,19 @@ class SubticketApiController extends ExtendedTicketApiController {
      * surfaces as "Allowed memory size exhausted in class.api.php on line 210"
      * on every subticket endpoint.
      *
+     * The key is resolved once per request (controller instance) and reused
+     * by every permission check.
+     *
      * @return API|null API key object
      */
     protected function resolveApiKey() {
         if ($this->testApiKey !== null) {
             return $this->testApiKey;
         }
-        return $this->requireApiKey();
+        if ($this->requestApiKey === null) {
+            $this->requestApiKey = $this->requireApiKey();
+        }
+        return $this->requestApiKey;
     }
 
     /**
@@ -90,6 +101,20 @@ class SubticketApiController extends ExtendedTicketApiController {
     }
 
     /**
+     * Require the read permission for calls that return ticket data
+     *
+     * @throws Exception if not authorized (403)
+     * @return void
+     */
+    private function requireReadPermissionForSubtickets(): void {
+        $key = $this->resolveApiKey();
+
+        if (!$key || !PermissionChecker::getInstance()->has($key, Permission::ReadTickets)) {
+            throw new Exception(Permission::ReadTickets->unauthorizedMessage('tickets'), 403);
+        }
+    }
+
+    /**
      * Get ticket status, handling fallback to ID lookup
      *
      * @param Ticket $ticket The ticket to get status from
@@ -107,47 +132,12 @@ class SubticketApiController extends ExtendedTicketApiController {
     }
 
     /**
-     * Check if API key can access ticket (Department-Level Authorization)
-     *
-     * Validates if the API key has access to the department of the given ticket.
-     * If the API key has no department restrictions, access is granted to all departments.
-     *
-     * @param Ticket $ticket The ticket to check access for
-     * @return bool True if access granted, false otherwise
-     */
-    private function canAccessTicket(Ticket $ticket): bool {
-        $apiKey = $this->resolveApiKey();
-
-        // If no API key, deny access
-        if (!$apiKey) {
-            return false;
-        }
-
-        // Get ticket's department ID
-        $ticketDeptId = $ticket->getDeptId();
-
-        // If ticket has no department, allow access (edge case)
-        if (!$ticketDeptId) {
-            return true;
-        }
-
-        // Check if API key has department restrictions
-        if (method_exists($apiKey, 'hasRestrictedDepartments') && $apiKey->hasRestrictedDepartments()) {
-            $allowedDepartments = $apiKey->getRestrictedDepartments();
-            return in_array($ticketDeptId, $allowedDepartments, true); // Strict comparison for type safety
-        }
-
-        // No restrictions = full access
-        return true;
-    }
-
-    /**
      * Get parent ticket of a subticket
      *
      * @param string $childNumber Child ticket number
      * @return array Parent ticket data or null
      * @throws Exception 400 - Invalid ticket number
-     * @throws Exception 403 - API key not authorized for subticket management
+     * @throws Exception 403 - API key lacks subticket or read permission
      * @throws Exception 404 - Child ticket not found
      */
     public function getParent(string $childNumber): array {
@@ -158,6 +148,7 @@ class SubticketApiController extends ExtendedTicketApiController {
 
         // 2. Permission check
         $this->requireSubticketPermission();
+        $this->requireReadPermissionForSubtickets();
 
         // 3. Plugin availability check (before ticket lookup)
         // Note: User is responsible for having the plugin installed
@@ -202,7 +193,7 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @param string $parentNumber Parent ticket number
      * @return array Array of child tickets
      * @throws Exception 400 - Invalid ticket number
-     * @throws Exception 403 - API key not authorized for subticket management
+     * @throws Exception 403 - API key lacks subticket or read permission
      * @throws Exception 404 - Parent ticket not found
      */
     public function getList(string $parentNumber): array {
@@ -213,6 +204,7 @@ class SubticketApiController extends ExtendedTicketApiController {
 
         // 2. Permission check
         $this->requireSubticketPermission();
+        $this->requireReadPermissionForSubtickets();
 
         // 3. Plugin availability check (before ticket lookup)
         // Note: User is responsible for having the plugin installed
@@ -254,7 +246,7 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @param string $childNumber Child ticket number
      * @return array Success response with parent and child data
      * @throws Exception 400 - Invalid ticket numbers or self-link attempt
-     * @throws Exception 403 - API key not authorized (permission or department access)
+     * @throws Exception 403 - API key not authorized
      * @throws Exception 404 - Parent or child ticket not found
      * @throws Exception 409 - Child already has a parent
      */
@@ -293,17 +285,7 @@ class SubticketApiController extends ExtendedTicketApiController {
             throw new Exception('Child ticket not found', 404);
         }
 
-        // 8. Department access check for parent ticket
-        if (!$this->canAccessTicket($parentTicket)) {
-            throw new Exception('Access denied to parent ticket department', 403);
-        }
-
-        // 9. Department access check for child ticket
-        if (!$this->canAccessTicket($childTicket)) {
-            throw new Exception('Access denied to child ticket department', 403);
-        }
-
-        // 10. Check if child already has a parent
+        // 8. Check if child already has a parent
         $existingParent = $plugin->getParent($childTicket->getId());
 
         if ($existingParent) {
@@ -318,14 +300,14 @@ class SubticketApiController extends ExtendedTicketApiController {
             throw new Exception('Child ticket already has a different parent', 422);
         }
 
-        // 10. Create the link using linkTicket method
+        // 9. Create the link using linkTicket method
         $success = $plugin->linkTicket($childTicket->getId(), $parentTicket->getId());
 
         if (!$success) {
             throw new Exception('Failed to create subticket relationship', 500);
         }
 
-        // 11. Return success response with parent and child data
+        // 10. Return success response with parent and child data
         return [
             'success' => true,
             'message' => 'Subticket relationship created successfully',
@@ -340,7 +322,7 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @param string $childNumber Child ticket number
      * @return array Success response with child data
      * @throws Exception 400 - Invalid child ticket number
-     * @throws Exception 403 - API key not authorized (permission or department access)
+     * @throws Exception 403 - API key not authorized
      * @throws Exception 404 - Child ticket not found or child has no parent
      */
     public function unlinkChild(string $childNumber): array {
@@ -362,13 +344,7 @@ class SubticketApiController extends ExtendedTicketApiController {
             throw new Exception('Child ticket not found', 404);
         }
 
-        // 5. Department access check for child ticket
-        if (!$this->canAccessTicket($childTicket)) {
-            throw new Exception('Access denied to child ticket department', 403);
-        }
-
-        // 6. Check if child has a parent
-
+        // 5. Check if child has a parent
         $existingParent = $plugin->getParent($childTicket->getId());
         if (!$existingParent) {
             throw new Exception('Child has no parent to unlink', 404);

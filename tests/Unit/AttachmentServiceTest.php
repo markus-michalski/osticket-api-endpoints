@@ -22,6 +22,24 @@ class AttachmentServiceTest extends TestCase
     {
         AttachmentFile::$mockData = [];
         $this->service = AttachmentService::getInstance();
+
+        // Every file in these tests is attached to a ticket thread entry
+        foreach ([
+            'ATTACHMENT_TABLE' => 'ost_attachment',
+            'THREAD_ENTRY_TABLE' => 'ost_thread_entry',
+            'THREAD_TABLE' => 'ost_thread',
+        ] as $name => $table) {
+            if (!defined($name)) {
+                define($name, $table);
+            }
+        }
+        TestDb::reset();
+        TestDb::$handler = fn(string $sql) => [['1' => 1]];
+    }
+
+    protected function tearDown(): void
+    {
+        TestDb::reset();
     }
 
     /**

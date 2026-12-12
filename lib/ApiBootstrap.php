@@ -55,6 +55,10 @@ class ApiBootstrap
             self::sendErrorResponse(500, 'Fatal Error: Cannot access API outside of osTicket');
         }
 
+        if (!self::isPluginEnabled()) {
+            self::sendErrorResponse(404, 'Not found');
+        }
+
         // Load core classes
         require_once INCLUDE_DIR . 'class.api.php';
         require_once INCLUDE_DIR . 'class.ticket.php';
@@ -73,6 +77,27 @@ class ApiBootstrap
         }
 
         return new self();
+    }
+
+    /**
+     * Whether the plugin is active and its endpoints are enabled
+     *
+     * osTicket bootstraps only active plugin instances, and
+     * ApiEndpointsPlugin::bootstrap() caches the instance config. Without
+     * that cache (plugin inactive, disabled or not installed) the endpoint
+     * scripts must not run.
+     *
+     * @return bool
+     */
+    public static function isPluginEnabled(): bool
+    {
+        if (!class_exists('ApiEndpointsPlugin', false)) {
+            return false;
+        }
+
+        $config = ApiEndpointsPlugin::$cached_config;
+
+        return is_array($config) && !empty($config['enabled']);
     }
 
     /**
@@ -260,19 +285,67 @@ class ApiBootstrap
     /**
      * Handle exception and send appropriate error response
      *
+     * Client errors (4xx) keep their message. PHP errors, internal server
+     * errors and exceptions without an HTTP status code get a generic message;
+     * their details go to the server log only.
+     *
      * @param Throwable $e The exception or error to handle
      * @return never
      */
     public function handleException(Throwable $e): never
     {
+        [$code, $message] = self::publicError($e);
+        self::sendErrorResponse($code, $message);
+    }
+
+    /**
+     * Status code and message that may be sent to the client for an error
+     *
+     * Client errors (4xx) keep their message, and so does 501 (an optional
+     * plugin is not available). PHP errors and other server errors get a
+     * generic message, exceptions without an HTTP status code a generic 400.
+     * Replaced details are written to the server log.
+     *
+     * @param Throwable $e The exception or error
+     * @return array{0: int, 1: string} HTTP status code and message
+     */
+    public static function publicError(Throwable $e): array
+    {
         $code = $e->getCode();
 
-        // Validate HTTP status code range
-        if ($code < 100 || $code > 599) {
-            $code = 400;
+        if ($e instanceof Error) {
+            self::logError($e);
+            return [500, 'Internal server error'];
         }
 
-        self::sendErrorResponse($code, $e->getMessage());
+        if (!is_int($code) || $code < 100 || $code > 599) {
+            self::logError($e);
+            return [400, 'Request could not be processed'];
+        }
+
+        if ($code >= 500 && $code !== 501) {
+            self::logError($e);
+            return [$code, 'Internal server error'];
+        }
+
+        return [$code, $e->getMessage()];
+    }
+
+    /**
+     * Write error details to the server log
+     *
+     * @param Throwable $e The exception or error
+     * @return void
+     */
+    private static function logError(Throwable $e): void
+    {
+        error_log(sprintf(
+            '[API-ENDPOINTS-ERROR] %s: %s in %s:%d',
+            get_class($e),
+            $e->getMessage(),
+            $e->getFile(),
+            $e->getLine()
+        ));
     }
 
     /**

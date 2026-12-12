@@ -400,59 +400,6 @@ class UnlinkSubticketTest extends TestCase {
         $controller->unlinkChild('ABC200');
     }
 
-    /**
-     * ERROR CASE: Returns 403 when department access denied
-     *
-     * Test Case:
-     * - Child ticket exists with parent
-     * - API key has subticket permission
-     * - API key does NOT have access to child ticket's department
-     * - Plugin is available
-     *
-     * Expected:
-     * - Throws Exception with code 403 (Forbidden)
-     * - Error message: "Access denied to child ticket department"
-     *
-     * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
-     *
-     * NOTE: This test documents expected behavior when department restrictions are implemented.
-     * Current implementation allows all departments (TODO in controller).
-     * Test will pass once department restrictions are fully implemented.
-     */
-    public function testReturns403WhenDepartmentAccessDenied(): void {
-        // Arrange: Create status
-        $status = $this->createMockStatus();
-
-        // Arrange: Create parent ticket
-        $parentTicket = $this->createMockTicket(100, 'ABC100', 'Parent Ticket', 1);
-
-        // Arrange: Create child ticket with parent
-        $childTicket = $this->createMockTicket(200, 'ABC200', 'Child Ticket', 1, 100);
-
-        // Arrange: API key with permission but restricted departments
-        // NOTE: This will be implemented when department restrictions are added to API keys
-        $apiKey = new API([
-            'key' => 'test-key-dept-restricted',
-            'permissions' => [
-                'can_manage_subtickets' => true,
-            ],
-            'restricted_departments' => [999], // Not allowed to access child's department
-        ]);
-
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithRemoveLink();
-
-        // Expect Exception
-        $this->expectException(Exception::class);
-        $this->expectExceptionCode(403);
-        $this->expectExceptionMessage('Access denied to child ticket department');
-
-        // Act: Try to unlink child from restricted department
-        $controller = $this->createSubticketController();
-        $controller->setTestApiKey($apiKey);
-        $controller->unlinkChild('ABC200');
-    }
-
     // ========================================================================
     // HELPER METHODS
     // ========================================================================

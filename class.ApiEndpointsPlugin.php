@@ -9,6 +9,9 @@ if (file_exists(__DIR__ . '/config.php')) {
     require_once __DIR__ . '/config.php';
 }
 
+// Error mapping shared with the endpoint scripts
+require_once __DIR__ . '/lib/ApiBootstrap.php';
+
 /**
  * API Endpoints Plugin for osTicket 1.18.x
  *
@@ -313,6 +316,7 @@ class ApiEndpointsPlugin extends Plugin {
             // Note: Validation happens here, but parent-child relationship
             // is set in ExtendedTicketApiController->createTicket() AFTER ticket creation
             if (isset($_POST['parentTicketNumber'])) {
+                $controller->requireSubticketPermissionForParent($key);
                 $parentId = $controller->validateParentTicketId($_POST['parentTicketNumber']);
                 $_POST['parentTicketNumber'] = $parentId; // Store the resolved ID
             }
@@ -327,9 +331,14 @@ class ApiEndpointsPlugin extends Plugin {
             $result = $ticketController->create($format);
             return $result;
 
-        } catch (Exception $e) {
-            // Validation failed - return error response
-            Http::response(400, $e->getMessage(), 'text/plain');
+        } catch (Throwable $e) {
+            [$code, $message] = ApiBootstrap::publicError($e);
+            // Client errors of the validation step are answered with 400,
+            // except a missing permission
+            if ($code < 500 && $code !== 403) {
+                $code = 400;
+            }
+            Http::response($code, $message, 'text/plain');
             return;
         }
     }
@@ -369,16 +378,13 @@ class ApiEndpointsPlugin extends Plugin {
             // Return success with ticket number
             Http::response(200, $ticket->getNumber(), 'text/plain');
 
-        } catch (Exception $e) {
-            // Update failed - return appropriate error response
-            $code = $e->getCode() ?: 400;
-            if ($code == 401) {
-                Http::response(401, $e->getMessage(), 'text/plain');
-            } elseif ($code == 404) {
-                Http::response(404, $e->getMessage(), 'text/plain');
-            } else {
-                Http::response(400, $e->getMessage(), 'text/plain');
+        } catch (Throwable $e) {
+            [$code, $message] = ApiBootstrap::publicError($e);
+            // Other client errors are answered with 400
+            if ($code < 500 && !in_array($code, [401, 403, 404], true)) {
+                $code = 400;
             }
+            Http::response($code, $message, 'text/plain');
             return;
         }
     }

@@ -472,6 +472,7 @@ class GetParentTicketTest extends TestCase {
             'key' => 'test-key-with-permission',
             'permissions' => [
                 'can_create_tickets' => true,
+                'can_read_tickets' => true,
                 'can_manage_subtickets' => true,
             ]
         ]);

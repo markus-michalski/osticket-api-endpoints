@@ -21,6 +21,9 @@ require_once __DIR__ . '/../Enums/MessageFormat.php';
 
 class TicketValidatorService
 {
+    /** Status states that may be set via the API */
+    private const SETTABLE_STATUS_STATES = ['open', 'closed'];
+
     /**
      * Validate format parameter
      *
@@ -171,6 +174,13 @@ class TicketValidatorService
             throw new Exception('Status not found', 404);
         }
 
+        // Only open and closed statuses can be set via the API; archived and
+        // deleted states are left to agents in the staff panel
+        $state = method_exists($status, 'getState') ? $status->getState() : null;
+        if (!in_array($state, self::SETTABLE_STATUS_STATES, true)) {
+            throw new Exception('Status cannot be set via the API', 400);
+        }
+
         return (int)$statusId;
     }
 
@@ -257,7 +267,7 @@ class TicketValidatorService
      * @return int Validated staff ID
      * @throws Exception If staff not found (404) or inactive (400)
      */
-    public function validateStaffId(int|string $staffId): int
+    public function validateStaffId(int|string $staffId, ?int $deptId = null): int
     {
         // Staff::lookup() already handles username, email, or ID
         $staff = Staff::lookup($staffId);
@@ -270,7 +280,29 @@ class TicketValidatorService
             throw new Exception('Staff member is not active', 400);
         }
 
+        if ($deptId !== null && !$this->staffHasDepartmentAccess($staff, $deptId)) {
+            throw new Exception('Staff member has no access to the ticket department', 400);
+        }
+
         return (int)$staff->getId();
+    }
+
+    /**
+     * Whether the agent can access the department (primary or extended access)
+     *
+     * @param Staff $staff The agent
+     * @param int $deptId Department ID
+     * @return bool
+     */
+    private function staffHasDepartmentAccess(Staff $staff, int $deptId): bool
+    {
+        if (!method_exists($staff, 'getDepartments')) {
+            return false;
+        }
+
+        $departments = array_map('intval', (array)$staff->getDepartments());
+
+        return in_array($deptId, $departments, true);
     }
 
     /**

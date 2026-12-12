@@ -38,7 +38,7 @@ class SubticketTestDataFactory {
     /**
      * Create API key WITH subticket permission
      *
-     * @return API API key with can_manage_subtickets enabled
+     * @return API API key with can_manage_subtickets and can_read_tickets enabled
      */
     public static function createApiKeyWithPermission(): API {
         self::$apiKeyCounter++;
@@ -48,6 +48,7 @@ class SubticketTestDataFactory {
             'key' => sprintf('integration-test-key-%d', self::$apiKeyCounter),
             'isactive' => true,
             'can_create_tickets' => true,
+            'can_read_tickets' => true,
             'can_manage_subtickets' => true,
         ]);
 
@@ -71,28 +72,6 @@ class SubticketTestDataFactory {
             'isactive' => true,
             'can_create_tickets' => true,
             'can_manage_subtickets' => false,
-        ]);
-
-        API::$mockData[$key->getId()] = $key;
-
-        return $key;
-    }
-
-    /**
-     * Create API key with department restrictions
-     *
-     * @param array $allowedDepartments Array of department IDs [1, 3]
-     * @return API API key with department restrictions
-     */
-    public static function createApiKeyWithDepartmentRestrictions(array $allowedDepartments): API {
-        self::$apiKeyCounter++;
-
-        $key = new API([
-            'id' => self::$apiKeyCounter,
-            'key' => sprintf('dept-restricted-key-%d', self::$apiKeyCounter),
-            'isactive' => true,
-            'can_manage_subtickets' => true,
-            'restricted_departments' => $allowedDepartments,
         ]);
 
         API::$mockData[$key->getId()] = $key;

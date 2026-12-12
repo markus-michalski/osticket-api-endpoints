@@ -19,6 +19,17 @@ if (class_exists('ApiEndpointsConfig')) {
 class ApiEndpointsConfig extends PluginConfig {
 
     /**
+     * Hidden field rendered with the permission table. Its presence tells
+     * pre_save() that the table was submitted, so cleared checkboxes (which
+     * browsers do not send) are saved as revoked.
+     */
+    const PERMISSIONS_FORM_MARKER = 'api_key_permissions_form';
+
+    /** Hidden field listing the IDs of the API keys shown in the permission table */
+    const PERMISSIONS_SHOWN_KEYS = 'api_key_permissions_shown';
+
+
+    /**
      * Translate strings (for i18n support)
      *
      * @param string $plugin Plugin identifier
@@ -193,7 +204,7 @@ class ApiEndpointsConfig extends PluginConfig {
      */
     function pre_save(&$config = [], &$errors = []) {
         // Handle API Key permissions from $_POST (not in $config because FreeTextField doesn't register fields)
-        if (isset($_POST['api_key_create_permissions']) || isset($_POST['api_key_update_permissions']) || isset($_POST['api_key_read_permissions']) || isset($_POST['api_key_search_permissions']) || isset($_POST['api_key_delete_permissions']) || isset($_POST['api_key_subticket_permissions'])) {
+        if (isset($_POST[self::PERMISSIONS_FORM_MARKER])) {
             // Check which permission columns exist using helper method
             $hasUpdateColumn = $this->columnExists('can_update_tickets');
             $hasReadColumn = $this->columnExists('can_read_tickets');
@@ -202,8 +213,15 @@ class ApiEndpointsConfig extends PluginConfig {
             $hasStatsColumn = $this->columnExists('can_read_stats');
             $hasSubticketColumn = $this->columnExists('can_manage_subtickets');
 
-            // Get all API keys
-            $result = db_query('SELECT id FROM ' . API_KEY_TABLE);
+            // Only keys shown in the form; a key created after the form was
+            // opened keeps its permissions
+            $shownKeyIds = array_values(array_unique(array_filter(
+                array_map('intval', array_filter(
+                    (array)($_POST[self::PERMISSIONS_SHOWN_KEYS] ?? []),
+                    'is_scalar'
+                )),
+                fn(int $id) => $id > 0
+            )));
 
             $createPermissions = isset($_POST['api_key_create_permissions'])
                 ? $_POST['api_key_create_permissions']
@@ -227,8 +245,7 @@ class ApiEndpointsConfig extends PluginConfig {
                 ? $_POST['api_key_subticket_permissions']
                 : array();
 
-            while ($row = db_fetch_array($result)) {
-                $apiKeyId = (int)$row['id'];
+            foreach ($shownKeyIds as $apiKeyId) {
 
                 // Check if permissions are set for this API key (checkbox was checked)
                 $canCreate = isset($createPermissions[$apiKeyId]) ? 1 : 0;
@@ -384,9 +401,11 @@ class ApiEndpointsConfig extends PluginConfig {
             $statusClass = $isActive ? 'status-active' : 'status-inactive';
             $statusText = $isActive ? 'Active' : 'Inactive';
 
-            // Main row
+            // Main row; the hidden field marks the key as shown in this form
             $html .= '<tr class="main-row" onclick="togglePermissions(' . $apiKeyId . ')">';
-            $html .= '<td>' . $ipAddr . '</td>';
+            $html .= '<td>' . $ipAddr
+                . '<input type="hidden" name="' . self::PERMISSIONS_SHOWN_KEYS . '[]" value="' . $apiKeyId . '" />'
+                . '</td>';
             $html .= '<td><span class="api-key-truncated" title="' . $apiKeyFull . '">' . $apiKeyTruncated . '</span></td>';
             $html .= '<td><span class="' . $statusClass . '">' . $statusText . '</span></td>';
             $html .= '<td>' . $created . '</td>';
@@ -497,6 +516,7 @@ class ApiEndpointsConfig extends PluginConfig {
         }
 
         $html .= '</tbody></table>';
+        $html .= '<input type="hidden" name="' . self::PERMISSIONS_FORM_MARKER . '" value="1" />';
 
         $html .= '</div>'; // Close wrapper div
 

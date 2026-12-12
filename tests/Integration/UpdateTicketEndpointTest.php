@@ -349,7 +349,7 @@ class UpdateTicketEndpointTest extends TestCase {
      */
     public function testUpdateTicketStaffAssignment(): void {
         // Setup: Create staff
-        $staff = new Staff(['id' => 10, 'name' => 'John Doe', 'active' => true]);
+        $staff = new Staff(['id' => 10, 'name' => 'John Doe', 'active' => true, 'departments' => [1]]);
         Staff::$mockData[10] = $staff;
 
         $ticket = new Ticket([
@@ -435,7 +435,8 @@ class UpdateTicketEndpointTest extends TestCase {
 
         $apiKey = new API([
             'key' => 'test-api-key',
-            'can_update_tickets' => true
+            'can_update_tickets' => true,
+            'can_manage_subtickets' => true
         ]);
         API::$mockData['test-key'] = $apiKey;
 
@@ -475,7 +476,8 @@ class UpdateTicketEndpointTest extends TestCase {
 
         $apiKey = new API([
             'key' => 'test-api-key',
-            'can_update_tickets' => true
+            'can_update_tickets' => true,
+            'can_manage_subtickets' => true
         ]);
         API::$mockData['test-key'] = $apiKey;
 
@@ -553,7 +555,7 @@ class UpdateTicketEndpointTest extends TestCase {
         $dept = new Dept(['id' => 5, 'name' => 'Support', 'active' => true]);
         Dept::$mockData[5] = $dept;
 
-        $status = new TicketStatus(['id' => 3, 'name' => 'Closed']);
+        $status = new TicketStatus(['id' => 3, 'name' => 'Closed', 'state' => 'closed']);
         TicketStatus::$mockData[3] = $status;
 
         $priority = new Priority(['id' => 1, 'name' => 'High']);
@@ -562,7 +564,7 @@ class UpdateTicketEndpointTest extends TestCase {
         $topic = new Topic(['id' => 7, 'name' => 'Bug Report', 'active' => true]);
         Topic::$mockData[7] = $topic;
 
-        $staff = new Staff(['id' => 10, 'name' => 'John Doe', 'active' => true]);
+        $staff = new Staff(['id' => 10, 'name' => 'John Doe', 'active' => true, 'departments' => [5]]);
         Staff::$mockData[10] = $staff;
 
         $ticket = new Ticket([
@@ -663,7 +665,8 @@ class UpdateTicketEndpointTest extends TestCase {
 
         $apiKey = new API([
             'key' => 'test-api-key',
-            'can_update_tickets' => true
+            'can_update_tickets' => true,
+            'can_manage_subtickets' => true
         ]);
         API::$mockData['test-key'] = $apiKey;
 

@@ -7,23 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- Nothing yet
-
 ### Changed
-- Nothing yet
-
-### Deprecated
-- Nothing yet
-
-### Removed
-- Nothing yet
+- Setting `parentTicketNumber` when creating or updating a ticket requires the Subtickets permission (`can_manage_subtickets`)
+- The subticket parent and list endpoints require the Read permission (`can_read_tickets`) in addition to the Subtickets permission
+- The endpoint scripts (`api/*.php`) answer `404 Not found` while the plugin or its "enabled" setting is disabled
+- `statusId` only accepts statuses in the open or closed state
+- `staffId` requires an active agent with access to the ticket's department
+- Ticket updates validate all fields, including `note` and `noteFormat`, before changing anything; a request rejected by validation leaves the ticket unchanged
+- Wildcard API key validation is used only while the API Key Wildcard plugin is active with an enabled instance
+- Attachment download serves only files attached to ticket thread entries
+- Server errors (5xx except 501), PHP errors and errors without an HTTP status code return a generic message; details go to the server log
+- Ticket statistics are computed with a single aggregated query
 
 ### Fixed
-- Nothing yet
+- Clearing all permission checkboxes of an API key and saving now stores the cleared permissions
+- Saving the permission table only changes the keys shown in it; keys created meanwhile keep their permissions
+- Array values for search parameters are rejected with 400
 
-### Security
-- Nothing yet
+### Upgrade notes
+- **Subtickets permission for `parentTicketNumber`:** API keys that set `parentTicketNumber` on create or update now need `can_manage_subtickets`. Without it the request fails with 403. Grant the permission in Admin Panel → Plugins → API Endpoints for each affected key.
+- **Read permission for subticket lookups:** API keys that call the subticket parent or list endpoint now also need `can_read_tickets`, otherwise 403.
+- **Disabled plugin:** while the plugin or its "enabled" setting is disabled, the endpoint scripts (`api/*.php`) answer 404. Ticket create and update requests then fall back to osTicket core. Check that the plugin instance is enabled after the upgrade.
+- **API Key Wildcard plugin:** keys that only work through the API Key Wildcard plugin stop working while that plugin is inactive or has no enabled instance.
+- **`statusId`:** archived and deleted statuses are rejected with 400. Use an open or closed status.
+- **`staffId`:** the agent must be active and have access to the ticket's department (primary or extended access), otherwise 400. When moving and assigning in one request, the target department counts.
+- **Attachment download:** only files attached to ticket thread entries are served. Other files, for example uploads in custom form fields, return 403.
+- **Error messages:** 5xx responses (except 501) and errors without an HTTP status code now return a generic message (`Internal server error` or `Request could not be processed`). Look in the server log for details.
+- **Search parameters:** array values for query parameters (for example `sort[]=…`) return 400.
+- **Permission table:** reload the plugin settings page after upgrading before changing API key permissions. A page opened before the upgrade saves no permission changes.
 
 ## [2.4.0] - 2026-10-27
 

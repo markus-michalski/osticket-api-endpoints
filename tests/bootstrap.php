@@ -56,11 +56,15 @@ if (!class_exists('PluginManager')) {
          * Evaluated lazily (not at class-load time) so it doesn't matter that
          * SubticketPlugin is declared later in this file.
          */
+        /** Additional plugin objects reported as active (set per test). */
+        public static array $extraActive = [];
+
         public static function allActive() {
+            $active = self::$extraActive;
             if (class_exists('SubticketPlugin') && SubticketPlugin::$mockEnabled) {
-                return [new SubticketPlugin()];
+                $active[] = new SubticketPlugin();
             }
-            return [];
+            return $active;
         }
     }
 }
@@ -434,14 +438,12 @@ if (!class_exists('API')) {
         private $id;
         private $key;
         private $permissions = [];
-        private $restrictedDepartments = [];
         public $ht = []; // Match osTicket's API class structure
 
         public function __construct($data) {
             $this->id = $data['id'] ?? null;
             $this->key = $data['key'];
             $this->permissions = $data['permissions'] ?? [];
-            $this->restrictedDepartments = $data['restricted_departments'] ?? [];
 
             // Store permissions in ht array to match real osTicket API class
             // Check both $data and $this->permissions for consistency
@@ -465,12 +467,6 @@ if (!class_exists('API')) {
         public function getKey() { return $this->key; }
         public function canCreateTickets() {
             return $this->permissions['can_create_tickets'] ?? false;
-        }
-        public function getRestrictedDepartments() {
-            return $this->restrictedDepartments;
-        }
-        public function hasRestrictedDepartments() {
-            return !empty($this->restrictedDepartments);
         }
     }
 }
@@ -527,11 +523,15 @@ if (!class_exists('TicketStatus')) {
         public static $mockData = [];
         private $id;
         private $name;
+        private $state;
 
         public function __construct($data) {
             $this->id = $data['id'];
             $this->name = $data['name'];
+            $this->state = $data['state'] ?? 'open';
         }
+
+        public function getState() { return $this->state; }
 
         public static function lookup($id) {
             return self::$mockData[$id] ?? null;
@@ -571,17 +571,25 @@ if (!class_exists('SLA')) {
 if (!class_exists('Staff')) {
     class Staff {
         public static $mockData = [];
+        /** IDs passed to lookup(), in call order */
+        public static $lookups = [];
         private $id;
         private $name;
         private $active;
+        private $departments;
 
         public function __construct($data) {
             $this->id = $data['id'];
             $this->name = $data['name'];
             $this->active = $data['active'] ?? true;
+            $this->departments = $data['departments'] ?? [];
         }
 
+        /** Department IDs the agent can access (primary + extended access). */
+        public function getDepartments() { return $this->departments; }
+
         public static function lookup($id) {
+            self::$lookups[] = $id;
             return self::$mockData[$id] ?? null;
         }
 
@@ -961,6 +969,42 @@ if (!class_exists('Http')) {
             self::$throwOnResponse = false;
         }
     }
+}
+
+// Minimal DB layer: records every statement; a test can answer queries via TestDb::$handler
+if (!class_exists('TestDb')) {
+    class TestDbResult {
+        private int $pos = 0;
+        public function __construct(public array $rows) {}
+        public function next(): ?array { return $this->rows[$this->pos++] ?? null; }
+    }
+
+    final class TestDb {
+        /** @var array<string> */
+        public static array $queries = [];
+        /** @var callable|null fn(string $sql): array|bool rows for SELECTs, true otherwise */
+        public static $handler = null;
+
+        public static function reset(): void {
+            self::$queries = [];
+            self::$handler = null;
+        }
+
+        /** @return array<string> */
+        public static function updates(): array {
+            return array_values(array_filter(self::$queries, fn($q) => str_starts_with($q, 'UPDATE')));
+        }
+    }
+}
+if (!function_exists('db_query')) {
+    function db_query($sql) {
+        TestDb::$queries[] = $sql;
+        $result = TestDb::$handler ? (TestDb::$handler)($sql) : true;
+        return is_array($result) ? new TestDbResult($result) : $result;
+    }
+    function db_fetch_array($res) { return $res instanceof TestDbResult ? $res->next() : null; }
+    function db_num_rows($res) { return $res instanceof TestDbResult ? count($res->rows) : 0; }
+    function db_real_escape($value) { return addslashes((string)$value); }
 }
 
 // Mock translation function
