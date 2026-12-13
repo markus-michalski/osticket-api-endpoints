@@ -1,6 +1,7 @@
 <?php
 
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 
 /**
  * RED Phase: Format Parameter Tests
@@ -78,7 +79,7 @@ class FormatParameterTest extends TestCase {
 
     private function createController() {
         // Controller existiert noch nicht - RED Phase!
-        require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
+        require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
         return new ExtendedTicketApiController();
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 
 /**
  * Integration Test: CREATE Ticket with departmentId
@@ -40,7 +41,7 @@ class CreateTicketWithDepartmentTest extends TestCase {
         API::$mockData['test-api-key-123'] = $this->mockApiKey;
 
         // Create controller
-        require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
+        require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
         $this->controller = new ExtendedTicketApiController($this->mockApiKey);
     }
 

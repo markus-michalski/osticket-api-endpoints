@@ -5,9 +5,10 @@ declare(strict_types=1);
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Http\ApiBootstrap;
 
 require_once __DIR__ . '/../../lib/XmlHelper.php';
-require_once __DIR__ . '/../../lib/ApiBootstrap.php';
+require_once __DIR__ . '/../../lib/Http/ApiBootstrap.php';
 
 /**
  * Tests for the XML branch of ApiBootstrap::sendSuccessResponse().

@@ -12,6 +12,8 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints\Enums;
+
 enum Permission: string
 {
     case CreateTickets = 'can_create_tickets';

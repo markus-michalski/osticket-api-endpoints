@@ -1,6 +1,7 @@
 <?php
 
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Controllers\SubticketApiController;
 
 /**
  * RED Phase: POST Create Subticket Link Endpoint Tests
@@ -761,7 +762,7 @@ class CreateSubticketLinkTest extends TestCase {
      */
     private function createSubticketController() {
         // This will fail in RED phase if method doesn't exist yet
-        require_once __DIR__ . '/../../controllers/SubticketApiController.php';
+        require_once __DIR__ . '/../../lib/Controllers/SubticketApiController.php';
         return new SubticketApiController();
     }
 }

@@ -14,6 +14,8 @@
  *
  * @group integration
  */
+
+use ApiEndpoints\Controllers\SubticketApiController;
 class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
 
     /**

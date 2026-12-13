@@ -11,6 +11,8 @@
  *
  * @group integration
  */
+
+use ApiEndpoints\Controllers\SubticketApiController;
 class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
 
     /**

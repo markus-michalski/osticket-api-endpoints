@@ -18,12 +18,25 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints\Services;
+
 require_once __DIR__ . '/../Enums/MessageFormat.php';
 require_once __DIR__ . '/../Exceptions.php';
 
+use ApiEndpoints\Enums\MessageFormat;
 use ApiEndpoints\Exceptions\ApiException;
 use ApiEndpoints\Exceptions\NotFoundException;
 use ApiEndpoints\Exceptions\ValidationException;
+use DateTime;
+use Dept;
+use Exception;
+use PluginManager;
+use Priority;
+use SLA;
+use Staff;
+use Ticket;
+use TicketStatus;
+use Topic;
 
 class TicketValidatorService
 {

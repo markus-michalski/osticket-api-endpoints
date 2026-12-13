@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\ApiRequestParser;
 
 require_once __DIR__ . '/../../lib/ApiRequestParser.php';
 

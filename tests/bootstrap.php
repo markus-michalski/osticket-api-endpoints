@@ -1222,5 +1222,5 @@ require_once __DIR__ . '/fixtures/SubticketTestDataFactory.php';
 require_once __DIR__ . '/fixtures/OsTicketDispatcher.php';
 
 // Load controller classes
-require_once __DIR__ . '/../controllers/ExtendedTicketApiController.php';
-require_once __DIR__ . '/../controllers/SubticketApiController.php';
+require_once __DIR__ . '/../lib/Controllers/ExtendedTicketApiController.php';
+require_once __DIR__ . '/../lib/Controllers/SubticketApiController.php';

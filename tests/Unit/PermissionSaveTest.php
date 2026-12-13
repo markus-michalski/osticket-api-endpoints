@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Enums\Permission;
 
 if (!defined('API_KEY_TABLE')) {
     define('API_KEY_TABLE', 'ost_api_key');

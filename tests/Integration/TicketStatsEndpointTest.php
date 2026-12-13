@@ -1,9 +1,10 @@
 <?php
 
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 
 // Load the controller
-require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
+require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
 
 /**
  * Integration Tests for GET /api/tickets/stats.json endpoint

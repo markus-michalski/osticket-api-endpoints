@@ -22,6 +22,10 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints;
+
+use UrlMatcher;
+
 final class ApiEndpointRoutes
 {
     private const NUMBER = '(?P<number>[^/.]+)';

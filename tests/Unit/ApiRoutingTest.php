@@ -6,6 +6,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\ApiEndpointRoutes;
+use ApiEndpoints\ApiEndpointHandlers;
 
 require_once __DIR__ . '/../../class.ApiEndpointsPlugin.php';
 require_once __DIR__ . '/../fixtures/RecordingControllerHandlers.php';

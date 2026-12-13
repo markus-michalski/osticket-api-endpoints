@@ -25,10 +25,18 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints;
+
 require_once __DIR__ . '/Exceptions.php';
 
 use ApiEndpoints\Exceptions\ApiException;
 use ApiEndpoints\Exceptions\ValidationException;
+use ApiJsonDataParser;
+use ApiXmlDataParser;
+use Closure;
+use JsonException;
+use RuntimeException;
+use Throwable;
 
 class ApiRequestParser
 {

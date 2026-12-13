@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\ApiEndpointHandlers;
+use ApiEndpoints\ApiRequestParser;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use ApiEndpoints\Controllers\SubticketApiController;
+
 require_once __DIR__ . '/../../lib/ApiEndpointHandlers.php';
-require_once __DIR__ . '/../../controllers/SubticketApiController.php';
+require_once __DIR__ . '/../../lib/Controllers/SubticketApiController.php';
 
 /**
  * The real endpoint handlers, with controllers that only record the call

@@ -11,6 +11,8 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints\Enums;
+
 enum MessageFormat: string
 {
     case Markdown = 'markdown';

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Http\ApiBootstrap;
 
 /**
  * The ticket create route of the plugin answers internal errors with a

@@ -10,7 +10,7 @@ if (file_exists(__DIR__ . '/config.php')) {
 }
 
 // Response helper, routes and handlers of the API endpoints
-require_once __DIR__ . '/lib/ApiBootstrap.php';
+require_once __DIR__ . '/lib/Http/ApiBootstrap.php';
 require_once __DIR__ . '/lib/ApiEndpointHandlers.php';
 require_once __DIR__ . '/lib/ApiEndpointRoutes.php';
 require_once __DIR__ . '/lib/LegacyApiCleanup.php';
@@ -18,7 +18,14 @@ require_once __DIR__ . '/lib/ApiRequestParser.php';
 require_once __DIR__ . '/lib/Enums/Permission.php';
 require_once __DIR__ . '/lib/Exceptions.php';
 
+use ApiEndpoints\ApiEndpointHandlers;
+use ApiEndpoints\ApiEndpointRoutes;
+use ApiEndpoints\ApiRequestParser;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use ApiEndpoints\Enums\Permission;
 use ApiEndpoints\Exceptions\ValidationException;
+use ApiEndpoints\Http\ApiBootstrap;
+use ApiEndpoints\LegacyApiCleanup;
 
 /**
  * API Endpoints Plugin for osTicket 1.18.x
@@ -112,7 +119,7 @@ class ApiEndpointsPlugin extends Plugin {
         }
 
         try {
-            require_once __DIR__ . '/controllers/ExtendedTicketApiController.php';
+            require_once __DIR__ . '/lib/Controllers/ExtendedTicketApiController.php';
 
             $handlers = $this->createEndpointHandlers();
             $routes = array_merge(

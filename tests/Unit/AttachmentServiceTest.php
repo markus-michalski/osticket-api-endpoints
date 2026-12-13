@@ -1,6 +1,7 @@
 <?php
 
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Services\AttachmentService;
 
 // Load the service
 require_once __DIR__ . '/../../lib/Services/AttachmentService.php';

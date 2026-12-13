@@ -8,8 +8,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Http\ApiBootstrap;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 
-require_once __DIR__ . '/../../lib/ApiBootstrap.php';
+require_once __DIR__ . '/../../lib/Http/ApiBootstrap.php';
 
 /**
  * Error responses carry plain, generic messages for internal errors and

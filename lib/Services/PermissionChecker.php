@@ -8,10 +8,14 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints\Services;
+
 require_once __DIR__ . '/../Enums/Permission.php';
 require_once __DIR__ . '/../Exceptions.php';
 
+use ApiEndpoints\Enums\Permission;
 use ApiEndpoints\Exceptions\ForbiddenException;
+use API;
 
 class PermissionChecker
 {

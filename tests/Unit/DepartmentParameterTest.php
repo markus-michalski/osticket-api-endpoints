@@ -1,6 +1,7 @@
 <?php
 
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 
 /**
  * RED Phase: Department Parameter Tests
@@ -44,7 +45,7 @@ class DepartmentParameterTest extends TestCase {
     }
 
     private function createController() {
-        require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
+        require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
         return new ExtendedTicketApiController();
     }
 }

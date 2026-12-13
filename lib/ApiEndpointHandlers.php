@@ -15,11 +15,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ApiBootstrap.php';
+namespace ApiEndpoints;
+
+require_once __DIR__ . '/Http/ApiBootstrap.php';
 require_once __DIR__ . '/ApiRequestParser.php';
 require_once __DIR__ . '/Exceptions.php';
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use ApiEndpoints\Controllers\SubticketApiController;
 use ApiEndpoints\Exceptions\ValidationException;
+use ApiEndpoints\Http\ApiBootstrap;
 
 class ApiEndpointHandlers
 {
@@ -185,14 +190,14 @@ class ApiEndpointHandlers
 
     protected function ticketController(): ExtendedTicketApiController
     {
-        require_once __DIR__ . '/../controllers/ExtendedTicketApiController.php';
+        require_once __DIR__ . '/Controllers/ExtendedTicketApiController.php';
 
         return new ExtendedTicketApiController(null);
     }
 
     protected function subticketController(): SubticketApiController
     {
-        require_once __DIR__ . '/../controllers/SubticketApiController.php';
+        require_once __DIR__ . '/Controllers/SubticketApiController.php';
 
         return new SubticketApiController(null);
     }

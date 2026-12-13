@@ -10,6 +10,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ApiEndpoints\ApiEndpointHandlers;
+use ApiEndpoints\Http\ApiBootstrap;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use ApiEndpoints\Controllers\SubticketApiController;
 
 require_once __DIR__ . '/../../class.ApiEndpointsPlugin.php';
 require_once __DIR__ . '/../fixtures/RecordingControllerHandlers.php';

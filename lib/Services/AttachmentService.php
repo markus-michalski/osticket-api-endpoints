@@ -8,11 +8,15 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints\Services;
+
 require_once __DIR__ . '/../Exceptions.php';
 
 use ApiEndpoints\Exceptions\ForbiddenException;
 use ApiEndpoints\Exceptions\NotFoundException;
 use ApiEndpoints\Exceptions\ValidationException;
+use AttachmentFile;
+use RuntimeException;
 
 class AttachmentService
 {
