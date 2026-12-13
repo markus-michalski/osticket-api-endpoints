@@ -1,7 +1,7 @@
 <?php
 
-use PHPUnit\Framework\TestCase;
 use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use PHPUnit\Framework\TestCase;
 
 // Load the controller
 require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';

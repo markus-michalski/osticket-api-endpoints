@@ -1,7 +1,7 @@
 <?php
 
-use PHPUnit\Framework\TestCase;
 use ApiEndpoints\Controllers\SubticketApiController;
+use PHPUnit\Framework\TestCase;
 
 /**
  * RED Phase: DELETE Unlink Subticket Endpoint Tests

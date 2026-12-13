@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Services\TicketService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Services\TicketService;
 
 /**
  * Ticket statistics come from one aggregated query instead of loading every

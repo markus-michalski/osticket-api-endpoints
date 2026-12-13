@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\ApiEndpointHandlers;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use ApiEndpoints\Enums\Permission;
 use ApiEndpoints\Exceptions\ApiException;
 use ApiEndpoints\Exceptions\UnauthorizedException;
 use ApiEndpoints\Exceptions\ValidationException;
@@ -9,9 +12,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Controllers\ExtendedTicketApiController;
-use ApiEndpoints\ApiEndpointHandlers;
-use ApiEndpoints\Enums\Permission;
 
 require_once __DIR__ . '/../../class.ApiEndpointsPlugin.php';
 

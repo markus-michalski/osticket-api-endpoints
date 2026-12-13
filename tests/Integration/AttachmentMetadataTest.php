@@ -1,7 +1,7 @@
 <?php
 
-use PHPUnit\Framework\TestCase;
 use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use PHPUnit\Framework\TestCase;
 
 /**
  * Integration Tests for Attachment Metadata in Ticket Thread Entries

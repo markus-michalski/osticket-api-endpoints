@@ -52,9 +52,11 @@ class BootstrapPluginStateTest extends TestCase
     #[PreserveGlobalState(false)]
     public function leftoverEndpointScriptsAnswerNotFound(string $file, string $entry): void
     {
-        // osTicket loads the plugin before the leftover script runs
-        require_once __DIR__ . '/../../class.ApiEndpointsPlugin.php';
+        // The way the old scripts load it: with the plugin disabled osTicket
+        // has not loaded the plugin, so the file must load what it needs.
+        // The v1.0.0 ticket scripts also load lib/XmlHelper.php.
         require_once __DIR__ . '/../../' . $file;
+        require_once __DIR__ . '/../../lib/XmlHelper.php';
 
         try {
             if ($entry === 'initialize') {

@@ -1,7 +1,7 @@
 <?php
 
-use PHPUnit\Framework\TestCase;
 use ApiEndpoints\Controllers\SubticketApiController;
+use PHPUnit\Framework\TestCase;
 
 /**
  * RED Phase: GET Parent Ticket Endpoint Tests

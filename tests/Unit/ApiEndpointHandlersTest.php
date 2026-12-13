@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\ApiEndpointHandlers;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use ApiEndpoints\Controllers\SubticketApiController;
 use ApiEndpoints\Exceptions\ConflictException;
 use ApiEndpoints\Exceptions\ForbiddenException;
 use ApiEndpoints\Exceptions\NotFoundException;
 use ApiEndpoints\Exceptions\UnavailableException;
+use ApiEndpoints\Http\ApiBootstrap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\ApiEndpointHandlers;
-use ApiEndpoints\Http\ApiBootstrap;
-use ApiEndpoints\Controllers\ExtendedTicketApiController;
-use ApiEndpoints\Controllers\SubticketApiController;
 
 require_once __DIR__ . '/../../class.ApiEndpointsPlugin.php';
 require_once __DIR__ . '/../fixtures/RecordingControllerHandlers.php';

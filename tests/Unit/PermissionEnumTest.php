@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Enums\Permission;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Enums\Permission;
 
 require_once __DIR__ . '/../../lib/Enums/Permission.php';
 

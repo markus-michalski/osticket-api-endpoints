@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use ApiEndpoints\Exceptions\NotFoundException;
 use ApiEndpoints\Exceptions\UnavailableException;
+use ApiEndpoints\Http\ApiBootstrap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Http\ApiBootstrap;
-use ApiEndpoints\Controllers\ExtendedTicketApiController;
 
 require_once __DIR__ . '/../../lib/Http/ApiBootstrap.php';
 

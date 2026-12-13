@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Controllers\ExtendedTicketApiController;
 
 /**
  * API keys are validated by the API Key Wildcard plugin only while that

@@ -1,7 +1,7 @@
 <?php
 
-use PHPUnit\Framework\TestCase;
 use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use PHPUnit\Framework\TestCase;
 
 /**
  * Integration Test: CREATE Ticket with departmentId

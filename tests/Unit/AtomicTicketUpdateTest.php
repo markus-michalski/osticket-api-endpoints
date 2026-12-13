@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use ApiEndpoints\Exceptions\ValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Controllers\ExtendedTicketApiController;
 
 /**
  * A ticket update checks every requested change before it applies any, and

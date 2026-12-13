@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Services\AttachmentService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Services\AttachmentService;
 
 require_once __DIR__ . '/../../lib/Services/AttachmentService.php';
 

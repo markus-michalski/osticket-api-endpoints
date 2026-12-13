@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Http\ApiBootstrap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Http\ApiBootstrap;
 
 require_once __DIR__ . '/../../lib/Http/ApiBootstrap.php';
 

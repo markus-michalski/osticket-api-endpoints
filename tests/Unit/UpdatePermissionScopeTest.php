@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use ApiEndpoints\Services\TicketValidatorService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use ApiEndpoints\Controllers\ExtendedTicketApiController;
-use ApiEndpoints\Services\TicketValidatorService;
 
 /**
  * Which fields an update or create request may set, depending on the key's
