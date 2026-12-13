@@ -5,13 +5,13 @@ use PHPUnit\Framework\TestCase;
 /**
  * RED Phase: DELETE Unlink Subticket Endpoint Tests
  *
- * Tests für DELETE /api/tickets-subtickets-unlink.php
+ * Tests für DELETE /api/tickets/{childNumber}/parent.json
  *
  * EXPECTATION: ALL TESTS MUST FAIL (RED PHASE)
  * Implementation kommt in GREEN Phase
  *
  * API-Spec:
- * - DELETE /api/tickets-subtickets-unlink.php (or POST with _method=DELETE)
+ * - DELETE /api/tickets/{childNumber}/parent.json (or POST with _method=DELETE)
  * - Body: {"child_id": 200}
  * - Removes parent-child relationship between tickets
  * - Requires can_manage_subtickets permission

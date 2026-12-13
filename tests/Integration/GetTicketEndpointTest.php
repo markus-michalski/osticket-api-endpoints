@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
 
 /**
- * Integration Tests for GET /api/tickets-get.php endpoint
+ * Integration Tests for GET /api/tickets/{number}.json endpoint
  *
  * Tests the complete workflow of retrieving tickets via API including:
  * - Ticket lookup by number (primary method)

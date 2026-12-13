@@ -5,13 +5,13 @@ use PHPUnit\Framework\TestCase;
 /**
  * RED Phase: GET List Children Endpoint Tests
  *
- * Tests for GET /api/tickets-subtickets-list.php/{parentId}.json
+ * Tests for GET /api/tickets/{parentNumber}/subtickets.json
  *
  * EXPECTATION: ALL TESTS MUST FAIL (RED PHASE)
  * Implementation comes in GREEN Phase
  *
  * API-Spec:
- * - GET /api/tickets-subtickets-list.php/{parentId}.json
+ * - GET /api/tickets/{parentNumber}/subtickets.json
  * - Returns array of child tickets (subtickets) for given parent
  * - Returns empty array if parent has no children
  * - Requires can_manage_subtickets permission

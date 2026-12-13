@@ -13,7 +13,7 @@ API-Endpunkte zur Verwaltung von Parent-Child-Beziehungen zwischen Tickets (Subt
 
 Gibt das Parent-Ticket eines Child-Tickets zurück.
 
-**URL:** `GET /api/tickets-subtickets-parent.php/{child_id}.json`
+**URL:** `GET /api/tickets/{child_number}/parent.json`
 
 **Response (Parent existiert):**
 ```json
@@ -46,7 +46,7 @@ Gibt das Parent-Ticket eines Child-Tickets zurück.
 
 Gibt alle Child-Tickets eines Parent-Tickets zurück.
 
-**URL:** `GET /api/tickets-subtickets-list.php/{parent_id}.json`
+**URL:** `GET /api/tickets/{parent_number}/subtickets.json`
 
 **Response (Mit Children):**
 ```json
@@ -87,13 +87,12 @@ Gibt alle Child-Tickets eines Parent-Tickets zurück.
 
 Erstellt eine Parent-Child-Beziehung zwischen zwei Tickets.
 
-**URL:** `POST /api/tickets-subtickets-create.php`
+**URL:** `POST /api/tickets/{parent_number}/subtickets.json`
 
 **Request Body:**
 ```json
 {
-  "parent_id": 100,
-  "child_id": 200
+  "childId": "781259"
 }
 ```
 
@@ -136,16 +135,11 @@ Erstellt eine Parent-Child-Beziehung zwischen zwei Tickets.
 
 Entfernt die Parent-Child-Beziehung eines Child-Tickets.
 
-**URL:** `DELETE /api/tickets-subtickets-unlink.php`
+**URL:** `DELETE /api/tickets/{child_number}/parent.json`
 
-**Alternative:** `POST /api/tickets-subtickets-unlink.php` (für Legacy-Support)
+**Alternative:** `POST` mit dem Formularfeld `_method=DELETE`, falls der Client kein `DELETE` senden kann.
 
-**Request Body:**
-```json
-{
-  "child_id": 200
-}
-```
+Kein Request Body.
 
 **Response:**
 ```json
@@ -175,24 +169,22 @@ Entfernt die Parent-Child-Beziehung eines Child-Tickets.
 
 ```bash
 # Get Parent
-curl -X GET "https://your-osticket.com/api/tickets-subtickets-parent.php/200.json" \
+curl -X GET "https://your-osticket.com/api/tickets/781259/parent.json" \
   -H "X-API-Key: YOUR_API_KEY"
 
 # Get Children
-curl -X GET "https://your-osticket.com/api/tickets-subtickets-list.php/100.json" \
+curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.json" \
   -H "X-API-Key: YOUR_API_KEY"
 
 # Create Link
-curl -X POST "https://your-osticket.com/api/tickets-subtickets-create.php" \
+curl -X POST "https://your-osticket.com/api/tickets/781258/subtickets.json" \
   -H "X-API-Key: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"parent_id": 100, "child_id": 200}'
+  -d '{"childId": "781259"}'
 
 # Unlink Child
-curl -X DELETE "https://your-osticket.com/api/tickets-subtickets-unlink.php" \
-  -H "X-API-Key: YOUR_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"child_id": 200}'
+curl -X DELETE "https://your-osticket.com/api/tickets/781259/parent.json" \
+  -H "X-API-Key: YOUR_API_KEY"
 ```
 
 ### PHP
@@ -203,7 +195,7 @@ $apiKey = 'YOUR_API_KEY';
 $apiUrl = 'https://your-osticket.com/api';
 
 // Create Link
-$ch = curl_init("$apiUrl/tickets-subtickets-create.php");
+$ch = curl_init("$apiUrl/tickets/781258/subtickets.json");
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_POST => true,
@@ -212,8 +204,7 @@ curl_setopt_array($ch, [
         "Content-Type: application/json"
     ],
     CURLOPT_POSTFIELDS => json_encode([
-        'parent_id' => 100,
-        'child_id' => 200
+        'childId' => '781259'
     ])
 ]);
 $response = curl_exec($ch);
@@ -228,7 +219,7 @@ if ($result['success']) {
 
 ```javascript
 // Get Children
-fetch('https://your-osticket.com/api/tickets-subtickets-list.php/100.json', {
+fetch('https://your-osticket.com/api/tickets/781258/subtickets.json', {
   headers: {
     'X-API-Key': 'YOUR_API_KEY'
   }
@@ -242,13 +233,11 @@ fetch('https://your-osticket.com/api/tickets-subtickets-list.php/100.json', {
 });
 
 // Unlink Child
-fetch('https://your-osticket.com/api/tickets-subtickets-unlink.php', {
+fetch('https://your-osticket.com/api/tickets/781259/parent.json', {
   method: 'DELETE',
   headers: {
-    'X-API-Key': 'YOUR_API_KEY',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({ child_id: 200 })
+    'X-API-Key': 'YOUR_API_KEY'
+  }
 })
 .then(response => response.json())
 .then(data => {
@@ -262,34 +251,32 @@ fetch('https://your-osticket.com/api/tickets-subtickets-unlink.php', {
 
 ```bash
 # 1. Erstelle Parent-Ticket
-parent_id=$(curl -X POST "$apiUrl/tickets.json" \
+parent=$(curl -X POST "$apiUrl/tickets.json" \
   -H "X-API-Key: $apiKey" \
-  -d '...' | jq -r '.id')
+  -d '...')
 
 # 2. Erstelle Child-Ticket
-child_id=$(curl -X POST "$apiUrl/tickets.json" \
+child=$(curl -X POST "$apiUrl/tickets.json" \
   -H "X-API-Key: $apiKey" \
-  -d '...' | jq -r '.id')
+  -d '...')
 
 # 3. Verknüpfe Tickets
-curl -X POST "$apiUrl/tickets-subtickets-create.php" \
+curl -X POST "$apiUrl/tickets/$parent/subtickets.json" \
   -H "X-API-Key: $apiKey" \
   -H "Content-Type: application/json" \
-  -d "{\"parent_id\": $parent_id, \"child_id\": $child_id}"
+  -d "{\"childId\": \"$child\"}"
 
 # 4. Prüfe Children
-curl -X GET "$apiUrl/tickets-subtickets-list.php/$parent_id.json" \
+curl -X GET "$apiUrl/tickets/$parent/subtickets.json" \
   -H "X-API-Key: $apiKey"
 
 # 5. Prüfe Parent
-curl -X GET "$apiUrl/tickets-subtickets-parent.php/$child_id.json" \
+curl -X GET "$apiUrl/tickets/$child/parent.json" \
   -H "X-API-Key: $apiKey"
 
 # 6. Entferne Verknüpfung
-curl -X DELETE "$apiUrl/tickets-subtickets-unlink.php" \
-  -H "X-API-Key: $apiKey" \
-  -H "Content-Type: application/json" \
-  -d "{\"child_id\": $child_id}"
+curl -X DELETE "$apiUrl/tickets/$child/parent.json" \
+  -H "X-API-Key: $apiKey"
 ```
 
 ## Department-Level Authorization
@@ -306,7 +293,7 @@ Wenn API-Keys mit Department-Einschränkungen konfiguriert sind:
 GET-Endpoints unterstützen auch XML-Format:
 
 ```bash
-curl -X GET "https://your-osticket.com/api/tickets-subtickets-list.php/100.xml" \
+curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
   -H "X-API-Key: YOUR_API_KEY"
 ```
 
@@ -347,7 +334,7 @@ curl -X GET "https://your-osticket.com/api/tickets-subtickets-list.php/100.xml" 
 **Lösung:**
 1. Plugin installieren: https://github.com/clonemeagain/plugin-subticket
 2. Plugin aktivieren: Admin Panel → Manage → Plugins
-3. Prüfen mit `GET /api/tickets-subtickets-parent.php/1.json`
+3. Prüfen mit `GET /api/tickets/{ticket_number}/parent.json`
 
 ### "API key not authorized for subticket operations" (403)
 
@@ -364,8 +351,8 @@ curl -X GET "https://your-osticket.com/api/tickets-subtickets-list.php/100.xml" 
 **Ursache:** Child-Ticket ist bereits mit anderem Parent verknüpft
 
 **Lösung:**
-1. Zuerst unlinken: `DELETE /api/tickets-subtickets-unlink.php`
-2. Dann neu verknüpfen: `POST /api/tickets-subtickets-create.php`
+1. Zuerst unlinken: `DELETE /api/tickets/{child_number}/parent.json`
+2. Dann neu verknüpfen: `POST /api/tickets/{parent_number}/subtickets.json`
 
 ## Support
 

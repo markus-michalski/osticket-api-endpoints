@@ -9,30 +9,35 @@ if (file_exists(__DIR__ . '/config.php')) {
     require_once __DIR__ . '/config.php';
 }
 
-// Error mapping shared with the endpoint scripts
+// Response helper, routes and handlers of the API endpoints
 require_once __DIR__ . '/lib/ApiBootstrap.php';
+require_once __DIR__ . '/lib/ApiEndpointHandlers.php';
+require_once __DIR__ . '/lib/ApiEndpointRoutes.php';
+require_once __DIR__ . '/lib/LegacyApiCleanup.php';
 
 /**
  * API Endpoints Plugin for osTicket 1.18.x
  *
  * Extends osTicket API with additional endpoints and parameters:
- * - POST /tickets with format (markdown/html/text), departmentId, parentTicketId
- * - Future: GET, UPDATE, SEARCH, STATS endpoints
- *
- * Features:
- * - Signal-based architecture (works with both Standard and Wildcard APIs)
- * - Markdown Plugin integration via $_POST['format'] bridge
- * - Subticket support via parentTicketId parameter
- * - Department selection via departmentId parameter
- * - No core file modifications needed
+ * - POST /tickets with format (markdown/html/text), departmentId, parentTicketNumber
+ * - get, update, delete, search, statistics, statuses, attachment download
+ *   and subtickets below /api/tickets (see ApiEndpointRoutes)
  *
  * Architecture:
- * - Uses Signal::connect('api') for route registration
+ * - Every endpoint is a route of osTicket's api dispatcher, registered on
+ *   the 'api' signal. The plugin writes nothing outside its own directory;
+ *   it only removes the scripts and rewrite rules earlier versions put into
+ *   osTicket's /api/ directory (see LegacyApiCleanup)
  * - ExtendedTicketApiController extends TicketApiController
- * - Validation methods in controller (TDD-covered)
+ * - No core file modifications needed
  */
 class ApiEndpointsPlugin extends Plugin {
     var $config_class = 'ApiEndpointsConfig';
+
+    /**
+     * Seconds to wait before a failed upgrade is tried again
+     */
+    const UPGRADE_RETRY_SECONDS = 300;
 
     // Static config cache for Signal callbacks
     // Signal callbacks get a new instance without proper config
@@ -61,7 +66,7 @@ class ApiEndpointsPlugin extends Plugin {
             'installed_version' => $config->get('installed_version')
         ];
 
-        // Version tracking and auto-update
+        // Upgrade work when a new version was installed
         $this->checkVersion();
 
         // Only register API routes if plugin is enabled
@@ -218,11 +223,12 @@ class ApiEndpointsPlugin extends Plugin {
     /**
      * Signal handler for API requests
      *
-     * Called when osTicket's API receives a request (both Standard and Wildcard APIs)
-     * The signal is sent with the dispatcher BEFORE routes are resolved,
-     * so we can add our own routes to handle extended parameters.
+     * osTicket's api/http.php sends the 'api' signal with its dispatcher
+     * before it resolves the URL. The plugin's routes go in front of the
+     * core routes, in the order ApiEndpointRoutes defines, so its ticket
+     * creation replaces core's POST /tickets.{xml|json|email}.
      *
-     * @param PatternFile $dispatcher API route dispatcher
+     * @param Dispatcher $dispatcher API route dispatcher
      */
     function onApiRequest($dispatcher) {
         // Check if plugin is enabled (from cached config)
@@ -230,27 +236,33 @@ class ApiEndpointsPlugin extends Plugin {
             return;
         }
 
-        // Load ExtendedTicketApiController
         require_once __DIR__ . '/controllers/ExtendedTicketApiController.php';
 
-        // Add our extended routes BEFORE the default routes
-        // Note: Dispatcher class has no prepend() method, so we use array_unshift()
-
-        // Route 1: POST /tickets.json - Extended ticket creation
-        array_unshift($dispatcher->urls,
-            url_post("^/tickets\.(?P<format>xml|json|email)$",
-                array($this, 'handleTicketCreation')
-            )
+        $handlers = $this->createEndpointHandlers();
+        $routes = array_merge(
+            [url_post('^/tickets\.(?P<format>xml|json|email)$', [$this, 'handleTicketCreation'])],
+            ApiEndpointRoutes::build($handlers)
         );
 
-        // Route 2: PATCH /tickets/{number}.json - Ticket update
-        array_unshift($dispatcher->urls,
-            url("^/tickets/(?P<number>[^/]+)\.(?P<format>json|xml)$",
-                array($this, 'handleTicketUpdate'),
-                false,  // $args
-                array('PATCH', 'PUT')  // $method
-            )
-        );
+        // The dispatcher has no prepend(); insert the whole list at once to
+        // keep its order
+        array_splice($dispatcher->urls, 0, 0, $routes);
+
+        // The 405 answers for the other URLs go behind every other route, so
+        // a route of another plugin for the same URL with another method
+        // is still reached
+        foreach (ApiEndpointRoutes::buildFallbacks($handlers) as $route) {
+            $dispatcher->urls[] = $route;
+        }
+    }
+
+    /**
+     * Handlers of the endpoint routes
+     *
+     * @return object
+     */
+    protected function createEndpointHandlers(): object {
+        return new ApiEndpointHandlers();
     }
 
     /**
@@ -389,94 +401,131 @@ class ApiEndpointsPlugin extends Plugin {
     }
 
     /**
-     * Handle ticket update with extended parameters
+     * Run the upgrade work once per installed version
      *
-     * Supports PATCH/PUT requests to update ticket properties that can't be set
-     * during creation due to osTicket's internal rules (e.g., departmentId)
+     * The stored version only advances when the database columns are in
+     * place. A failed upgrade is retried, but not on every request (every
+     * osTicket request runs bootstrap(), staff panel and cron included): the
+     * time of the failure is stored and the next attempt waits for
+     * UPGRADE_RETRY_SECONDS.
      *
-     * @param string $number Ticket number
-     * @param string $format Response format (json|xml)
-     * @return mixed API response
-     */
-    function handleTicketUpdate($number, $format) {
-        // Create controller instance
-        $controller = new ExtendedTicketApiController(null);
-
-        try {
-            // Parse JSON body
-            if (isset($_SERVER['CONTENT_TYPE']) &&
-                strpos($_SERVER['CONTENT_TYPE'], 'application/json') !== false) {
-                $body = file_get_contents('php://input');
-                $data = json_decode($body, true);
-                if (!$data) {
-                    throw new Exception('Invalid JSON body', 400);
-                }
-            } elseif ($_POST) {
-                $data = $_POST;
-            } else {
-                throw new Exception('No data provided', 400);
-            }
-
-            // Delegate to controller - handles validation and update logic
-            $ticket = $controller->update($number, $data);
-
-            // Return success with ticket number
-            Http::response(200, $ticket->getNumber(), 'text/plain');
-
-        } catch (Throwable $e) {
-            [$code, $message] = ApiBootstrap::publicError($e);
-            // Other client errors are answered with 400
-            if ($code < 500 && !in_array($code, [401, 403, 404], true)) {
-                $code = 400;
-            }
-            Http::response($code, $message, 'text/plain');
-            return;
-        }
-    }
-
-    /**
-     * Check plugin version and perform updates if needed
+     * This runs from bootstrap(), with the instance config, and not from
+     * osTicket's upgrade() hook: core's Plugin::__onload() advances the
+     * plugin's stored version on the base Plugin model before the plugin
+     * class is loaded, so upgrade() cannot tell an upgrade from a normal
+     * request.
      */
     function checkVersion() {
-        $plugin_file = INCLUDE_DIR . 'plugins/' . basename(dirname(__FILE__)) . '/plugin.php';
-
-        if (!file_exists($plugin_file)) {
+        $current_version = $this->getPackagedVersion();
+        if (!$current_version) {
             return;
         }
 
-        $plugin_info = include($plugin_file);
-        $current_version = $plugin_info['version'];
-        $installed_version = $this->getConfig()->get('installed_version');
+        $config = $this->getConfig();
+        $installed_version = $config->get('installed_version');
+        if ($installed_version && version_compare($installed_version, $current_version, '>=')) {
+            return;
+        }
 
-        if (!$installed_version || version_compare($installed_version, $current_version, '<')) {
-            $this->performUpdate($installed_version, $current_version);
+        $failed_at = (int)$config->get('upgrade_failed_at');
+        if ($failed_at && $this->now() - $failed_at < self::UPGRADE_RETRY_SECONDS) {
+            return;
+        }
+
+        $errors = array();
+        if ($this->performUpdate($errors)) {
+            $config->set('installed_version', $current_version);
+            if ($failed_at) {
+                $config->set('upgrade_failed_at', '');
+            }
+        } else {
+            $config->set('upgrade_failed_at', (string)$this->now());
+            error_log('[API Endpoints] Upgrade to ' . $current_version . ' failed, retried in '
+                . self::UPGRADE_RETRY_SECONDS . ' seconds: ' . implode('; ', $errors));
         }
     }
 
     /**
-     * Perform plugin update
+     * Current time (replaceable in tests)
      *
-     * @param string $from_version Old version
-     * @param string $to_version New version
+     * @return int
      */
-    function performUpdate($from_version, $to_version) {
-        $errors = array();
-
-        // Extend API Key table (adds missing columns if needed)
-        $this->extendApiKeyTable($errors);
-
-        // Re-deploy API files on update (ensures latest version)
-        $this->deployApiFiles($errors);
-
-        // Save new version
-        $this->getConfig()->set('installed_version', $to_version);
+    protected function now(): int {
+        return time();
     }
 
     /**
-     * Called when plugin is enabled in admin panel
+     * Version of the installed plugin files
+     *
+     * osTicket has already read plugin.php for the plugin's info; it is
+     * not read again here.
+     *
+     * @return string|null
+     */
+    protected function getPackagedVersion() {
+        $info = (isset($this->info) && is_array($this->info)) ? $this->info : array();
+        if (empty($info['version'])
+                && class_exists('PluginManager')
+                && method_exists('PluginManager', 'getInfoForPath')) {
+            $info = PluginManager::getInfoForPath(__DIR__) ?: array();
+        }
+
+        return !empty($info['version']) ? (string)$info['version'] : null;
+    }
+
+    /**
+     * Upgrade work: database columns and removal of old /api/ files
+     *
+     * Only the columns decide whether the upgrade succeeded. Files of older
+     * versions that cannot be removed do no harm (left-over scripts answer
+     * 404 with a pointer to the new URLs); they are logged for removal by
+     * hand instead of being retried.
+     *
+     * @param array $errors Error messages (by reference)
+     * @return bool True when the database columns are in place
+     */
+    function performUpdate(&$errors) {
+        $columns = $this->extendApiKeyTable($errors);
+        $this->removeLegacyApiFiles();
+
+        return $columns;
+    }
+
+    /**
+     * Remove the endpoint scripts and rewrite rules older versions wrote
+     * into osTicket's /api/ directory
+     *
+     * What cannot be removed is logged, so an admin can remove it by hand.
+     *
+     * @return bool True when nothing of them is left
+     */
+    function removeLegacyApiFiles() {
+        $errors = array();
+        if ((new LegacyApiCleanup($this->legacyApiDir()))->run($errors)) {
+            return true;
+        }
+
+        error_log('[API Endpoints] Remove by hand (not used any more): '
+            . implode('; ', $errors));
+        return false;
+    }
+
+    /**
+     * osTicket's api directory
+     *
+     * @return string
+     */
+    protected function legacyApiDir(): string {
+        return INCLUDE_DIR . '../api/';
+    }
+
+    /**
+     * Called by osTicket when the plugin is installed
+     *
+     * osTicket does not call it again on a disable/enable toggle or when
+     * the plugin files are replaced; checkVersion() covers upgrades.
      */
     function enable() {
-        error_log('[API Endpoints] Plugin enable() called');
         $errors = array();
 
         // Auto-create instance for singleton plugin
@@ -492,27 +541,13 @@ class ApiEndpointsPlugin extends Plugin {
             }
         }
 
-        // IMPORTANT: Clean up any leftover files from previous installations
-        // This is necessary because osTicket does NOT call uninstall hooks when deleting plugins
-        // It only removes DB entries, leaving files behind
-        error_log('[API Endpoints] Cleaning up old installation files (if any)...');
-        $this->performCleanup();
-
         // Extend API Key table with new permissions
         $this->extendApiKeyTable($errors);
 
-        // Deploy API file to /api/
-        $this->deployApiFiles($errors);
+        // osTicket removes a deleted plugin from the database only; an older
+        // version's files in /api/ may still be there
+        $this->removeLegacyApiFiles();
 
-        // Get current version from plugin.php
-        $plugin_file = INCLUDE_DIR . 'plugins/' . basename(dirname(__FILE__)) . '/plugin.php';
-
-        if (file_exists($plugin_file)) {
-            $plugin_info = include($plugin_file);
-            $this->getConfig()->set('installed_version', $plugin_info['version']);
-        }
-
-        error_log('[API Endpoints] Plugin enabled successfully');
         return empty($errors) ? true : $errors;
     }
 
@@ -679,253 +714,6 @@ class ApiEndpointsPlugin extends Plugin {
     }
 
     /**
-     * Deploy API files to /api/ directory (DYNAMIC)
-     *
-     * Scans plugin's api/ directory and deploys all *.php files automatically.
-     * No need to manually add new endpoints to this method!
-     *
-     * @param array $errors Error messages array (by reference)
-     * @return bool True on success
-     */
-    function deployApiFiles(&$errors) {
-        $success = true;
-
-        // Get plugin's api/ directory
-        $source_dir = __DIR__ . '/api/';
-        $target_dir = INCLUDE_DIR . '../api/';
-
-        // Check if source directory exists
-        if (!is_dir($source_dir)) {
-            $errors[] = 'Plugin API directory not found: ' . $source_dir;
-            return false;
-        }
-
-        // Scan for all PHP files in plugin's api/ directory
-        $api_files = glob($source_dir . '*.php');
-
-        if (empty($api_files)) {
-            $errors[] = 'No API files found in plugin directory: ' . $source_dir;
-            return false;
-        }
-
-        // Deploy each file
-        foreach ($api_files as $source_file) {
-            $filename = basename($source_file);
-            $target_file = $target_dir . $filename;
-
-            if (!copy($source_file, $target_file)) {
-                $errors[] = sprintf('Failed to deploy %s to /api/', $filename);
-                $success = false;
-            }
-        }
-
-        // Add .htaccess rules for all deployed files
-        $this->addHtaccessRule($errors);
-
-        return $success;
-    }
-
-    /**
-     * Add rewrite rules to /api/.htaccess (STATIC TEMPLATE)
-     *
-     * Reads htaccess.template from plugin directory and inserts the rules
-     * into /api/.htaccess. This is more stable than dynamically generating rules.
-     *
-     * Template file: include/plugins/api-endpoints/htaccess.template
-     * Target file: api/.htaccess
-     *
-     * @param array $errors Error messages array (by reference)
-     * @return bool True on success
-     */
-    function addHtaccessRule(&$errors) {
-        $htaccess_file = INCLUDE_DIR . '../api/.htaccess';
-        $template_file = __DIR__ . '/htaccess.template';
-
-        // Check if .htaccess exists
-        if (!file_exists($htaccess_file)) {
-            $errors[] = 'Warning: .htaccess not found in /api/ - you may need to add rewrite rules manually';
-            return false;
-        }
-
-        // Check if template exists
-        if (!file_exists($template_file)) {
-            $errors[] = 'Warning: htaccess.template not found in plugin directory';
-            return false;
-        }
-
-        // Read current .htaccess
-        $content = file_get_contents($htaccess_file);
-
-        // Read template
-        $template_rules = file_get_contents($template_file);
-
-        // Check if rules are already present (look for marker comment)
-        if (strpos($content, 'API Endpoints Plugin - Apache Rewrite Rules') !== false) {
-            // Rules already exist - REMOVE them first, then insert fresh copy
-            // This ensures updates to htaccess.template are always applied
-            error_log('[API Endpoints] Replacing existing .htaccess rules with updated template');
-            $this->removeHtaccessRule();
-
-            // Re-read .htaccess after removal
-            $content = file_get_contents($htaccess_file);
-        }
-
-        // Find insertion point (after wildcard rule, before default osTicket rule)
-        $wildcard_pos = strpos($content, 'RewriteRule ^wildcard/');
-        $insert_pos = false;
-
-        if ($wildcard_pos !== false) {
-            // Insert after wildcard rule (find end of line)
-            $insert_pos = strpos($content, "\n", $wildcard_pos) + 1;
-        } else {
-            // Fallback: Look for default API rule comment
-            $default_comment_pos = strpos($content, '# Default API endpoint');
-            if ($default_comment_pos !== false) {
-                $insert_pos = $default_comment_pos;
-            } else {
-                // Fallback: Insert before </IfModule>
-                $ifmodule_pos = strpos($content, '</IfModule>');
-                if ($ifmodule_pos !== false) {
-                    $insert_pos = $ifmodule_pos;
-                }
-            }
-        }
-
-        if ($insert_pos === false) {
-            $errors[] = 'Warning: Could not find insertion point in .htaccess';
-            return false;
-        }
-
-        // Insert template rules
-        $content = substr_replace($content, "\n" . $template_rules . "\n", $insert_pos, 0);
-
-        // Write back to file
-        if (!file_put_contents($htaccess_file, $content)) {
-            $errors[] = 'Failed to update .htaccess - you may need to add rewrite rules manually';
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * Remove rewrite rules from /api/.htaccess (STATIC TEMPLATE)
-     *
-     * Removes the entire template block from .htaccess by finding the marker comment.
-     * Works even after plugin directory is deleted!
-     *
-     * @return bool True on success
-     */
-    function removeHtaccessRule() {
-        $htaccess_file = INCLUDE_DIR . '../api/.htaccess';
-
-        if (!file_exists($htaccess_file)) {
-            error_log('[API Endpoints] .htaccess not found: ' . $htaccess_file);
-            return true; // Nothing to clean
-        }
-
-        $content = file_get_contents($htaccess_file);
-        if ($content === false) {
-            error_log('[API Endpoints] FAILED to read .htaccess: ' . $htaccess_file);
-            return false;
-        }
-
-        // Find start of our template block (marker comment)
-        $marker = '# =============================================================================';
-        $start_pos = strpos($content, $marker . "\n# API Endpoints Plugin - Apache Rewrite Rules");
-
-        if ($start_pos === false) {
-            error_log('[API Endpoints] No .htaccess rules found to remove (marker not found)');
-            return true; // Nothing to remove
-        }
-
-        // Find end of template block (next empty line or closing IfModule)
-        // The template ends with the last RewriteRule line, so we look for the pattern:
-        // RewriteRule ^tickets-subtickets-unlink\.php/ - [L]
-        $search_start = $start_pos;
-        $end_marker = 'RewriteRule ^tickets-subtickets-unlink\.php/ - [L]';
-        $end_pos = strpos($content, $end_marker, $search_start);
-
-        if ($end_pos === false) {
-            // Fallback: look for any RewriteRule pattern and find the last one in our block
-            error_log('[API Endpoints] Could not find end marker, using fallback pattern');
-            // Find all RewriteRule lines after start_pos until we hit a non-tickets rule
-            preg_match('/RewriteRule \^tickets-[^\n]+\n(?!\s*RewriteRule \^tickets-)/',
-                       substr($content, $start_pos), $matches, PREG_OFFSET_CAPTURE);
-            if (!empty($matches)) {
-                $end_pos = $start_pos + $matches[0][1] + strlen($matches[0][0]);
-            } else {
-                error_log('[API Endpoints] Could not determine end of template block');
-                return false;
-            }
-        } else {
-            // Move past the end marker line
-            $end_pos = strpos($content, "\n", $end_pos) + 1;
-        }
-
-        // Remove the entire block (including leading newline)
-        $content = substr_replace($content, '', $start_pos, $end_pos - $start_pos);
-
-        // Write back
-        $result = file_put_contents($htaccess_file, $content);
-        if ($result === false) {
-            error_log('[API Endpoints] FAILED to write .htaccess: ' . $htaccess_file . ' (check permissions)');
-            return false;
-        }
-
-        error_log('[API Endpoints] Removed .htaccess template block');
-        return true;
-    }
-
-    /**
-     * Remove deployed API files from /api/ directory (DYNAMIC)
-     *
-     * Scans /api/ directory for files deployed by this plugin and removes them.
-     * Works even after plugin directory is deleted!
-     *
-     * @return bool True on success
-     */
-    function removeApiFiles() {
-        // Remove .htaccess rules first
-        $this->removeHtaccessRule();
-
-        // Scan /api/ directory for our deployed files (tickets-*.php pattern)
-        $target_dir = INCLUDE_DIR . '../api/';
-
-        // Check if target directory exists
-        if (!is_dir($target_dir)) {
-            error_log('[API Endpoints] Target directory does not exist: ' . $target_dir);
-            return false;
-        }
-
-        $deployed_files = glob($target_dir . 'tickets-*.php');
-
-        if (empty($deployed_files)) {
-            error_log('[API Endpoints] No tickets-*.php files found in: ' . $target_dir);
-            return true; // No files to remove
-        }
-
-        // Remove each deployed file
-        $removed_count = 0;
-        $failed_count = 0;
-        foreach ($deployed_files as $target_file) {
-            if (file_exists($target_file)) {
-                if (unlink($target_file)) {
-                    $removed_count++;
-                    error_log('[API Endpoints] Removed: ' . basename($target_file));
-                } else {
-                    $failed_count++;
-                    error_log('[API Endpoints] FAILED to remove: ' . $target_file . ' (check permissions)');
-                }
-            }
-        }
-
-        error_log(sprintf('[API Endpoints] Cleanup complete: %d removed, %d failed', $removed_count, $failed_count));
-
-        return ($failed_count === 0);
-    }
-
-    /**
      * Called when plugin is disabled in admin panel
      *
      * Note: We don't remove files here because the plugin might be temporarily disabled
@@ -934,24 +722,5 @@ class ApiEndpointsPlugin extends Plugin {
     function disable() {
         // Do nothing - plugin can be re-enabled without losing configuration
         return true;
-    }
-
-    /**
-     * Perform cleanup operations
-     *
-     * Called from enable() to clean up leftover files from previous installations.
-     *
-     * NOTE: osTicket does NOT call uninstall/disable hooks when deleting plugins!
-     * It only removes database entries, leaving files behind. Therefore we clean up
-     * old files during enable() before deploying new ones.
-     */
-    private function performCleanup() {
-        // Remove deployed API files and .htaccess rules (if any exist)
-        if (!$this->removeApiFiles()) {
-            error_log('[API Endpoints] WARNING: File removal had errors (check permissions)');
-        }
-
-        // Do NOT remove database columns here - they should persist across reinstalls
-        // Database columns are only removed if user manually uninstalls AND cleans up
     }
 }

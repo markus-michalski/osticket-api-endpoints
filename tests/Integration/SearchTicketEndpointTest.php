@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
 
 /**
- * Integration Tests for GET /api/tickets-search.php endpoint
+ * Integration Tests for GET /api/tickets/search.json endpoint
  *
  * TDD RED PHASE: These tests are written FIRST and will FAIL initially
  * until we implement the searchTickets() method in ExtendedTicketApiController.

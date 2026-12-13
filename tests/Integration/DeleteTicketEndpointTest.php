@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
 
 /**
- * Integration Tests for DELETE /api/tickets-delete.php endpoint
+ * Integration Tests for DELETE /api/tickets/{number}.json endpoint
  *
  * RED PHASE: These tests are written FIRST and MUST FAIL initially!
  *

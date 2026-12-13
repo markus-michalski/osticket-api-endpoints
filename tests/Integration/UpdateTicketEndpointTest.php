@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
 
 /**
- * Integration Tests for PATCH/PUT /api/tickets-update.php endpoint
+ * Integration Tests for PATCH/PUT /api/tickets/{number}.json endpoint
  *
  * Tests the complete workflow of updating tickets via API including:
  * - Updating various ticket properties (department, status, priority, etc.)
