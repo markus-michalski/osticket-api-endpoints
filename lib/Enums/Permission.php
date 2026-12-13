@@ -4,6 +4,10 @@
  *
  * Defines API key permission types for the extended API endpoints.
  * Maps to database columns in ost_api_key table.
+ *
+ * This is the only list of permission columns: the table migration, the
+ * admin permission table and pre_save() all loop over the cases. A new
+ * permission is a new case, added at the end.
  */
 
 declare(strict_types=1);
@@ -81,6 +85,66 @@ enum Permission: string
     public static function columnNames(): array
     {
         return array_column(self::cases(), 'value');
+    }
+
+    /**
+     * Whether the column is osTicket's own (it exists without the plugin)
+     *
+     * @return bool
+     */
+    public function isCoreColumn(): bool
+    {
+        return $this === self::CreateTickets;
+    }
+
+    /**
+     * The columns the plugin adds to the API key table, in table order
+     *
+     * @return list<self>
+     */
+    public static function pluginColumns(): array
+    {
+        return array_values(array_filter(
+            self::cases(),
+            fn(self $permission) => !$permission->isCoreColumn()
+        ));
+    }
+
+    /**
+     * The column this one follows in the API key table
+     *
+     * @return self|null Null for the first case
+     */
+    public function previous(): ?self
+    {
+        $previous = null;
+        foreach (self::cases() as $case) {
+            if ($case === $this) {
+                return $previous;
+            }
+            $previous = $case;
+        }
+
+        return null;
+    }
+
+    /**
+     * Key of this permission's checkbox array in the admin permission table
+     * (api_key_<formKey>_permissions[<key id>])
+     *
+     * @return string
+     */
+    public function formKey(): string
+    {
+        return match ($this) {
+            self::CreateTickets => 'create',
+            self::UpdateTickets => 'update',
+            self::ReadTickets => 'read',
+            self::SearchTickets => 'search',
+            self::DeleteTickets => 'delete',
+            self::ReadStats => 'stats',
+            self::ManageSubtickets => 'subticket',
+        };
     }
 
     /**

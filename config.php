@@ -10,6 +10,8 @@ if (class_exists('ApiEndpointsConfig')) {
     return;
 }
 
+require_once __DIR__ . '/lib/Enums/Permission.php';
+
 /**
  * API Endpoints Plugin Configuration
  *
@@ -136,20 +138,19 @@ class ApiEndpointsConfig extends PluginConfig {
     }
 
     /**
-     * Get list of allowed permission columns for validation
+     * The permissions whose column is in the API key table
      *
-     * @return array List of allowed column names
+     * osTicket's own column always exists; the plugin's columns are missing
+     * until the upgrade has added them.
+     *
+     * @return list<Permission> In table order
      */
-    private function getAllowedPermissionColumns() {
-        return array(
-            'can_create_tickets',
-            'can_update_tickets',
-            'can_read_tickets',
-            'can_search_tickets',
-            'can_delete_tickets',
-            'can_read_stats',
-            'can_manage_subtickets'
-        );
+    private static function availablePermissions(): array {
+        return array_values(array_filter(
+            Permission::cases(),
+            fn(Permission $permission) => $permission->isCoreColumn()
+                || self::columnExists($permission->value)
+        ));
     }
 
     /**
@@ -158,30 +159,9 @@ class ApiEndpointsConfig extends PluginConfig {
      * @param string $columnName Column name to check
      * @return bool True if column exists
      */
-    private function columnExists($columnName) {
-        return self::columnExistsStatic($columnName);
-    }
-
-    /**
-     * Static version: Check if a column exists in the API key table
-     *
-     * @param string $columnName Column name to check
-     * @return bool True if column exists
-     */
-    private static function columnExistsStatic($columnName) {
-        // Get allowed columns statically
-        $allowedColumns = array(
-            'can_create_tickets',
-            'can_update_tickets',
-            'can_read_tickets',
-            'can_search_tickets',
-            'can_delete_tickets',
-            'can_read_stats',
-            'can_manage_subtickets'
-        );
-
+    private static function columnExists($columnName) {
         // Validate column name against whitelist
-        if (!in_array($columnName, $allowedColumns)) {
+        if (!in_array($columnName, Permission::columnNames(), true)) {
             return false;
         }
 
@@ -196,6 +176,16 @@ class ApiEndpointsConfig extends PluginConfig {
     }
 
     /**
+     * Name of a permission's checkbox array in the permission table
+     *
+     * @param Permission $permission
+     * @return string
+     */
+    private static function checkboxName(Permission $permission) {
+        return 'api_key_' . $permission->formKey() . '_permissions';
+    }
+
+    /**
      * Pre-save validation and processing
      *
      * @param array $config Configuration array (by reference)
@@ -205,13 +195,7 @@ class ApiEndpointsConfig extends PluginConfig {
     function pre_save(&$config = [], &$errors = []) {
         // Handle API Key permissions from $_POST (not in $config because FreeTextField doesn't register fields)
         if (isset($_POST[self::PERMISSIONS_FORM_MARKER])) {
-            // Check which permission columns exist using helper method
-            $hasUpdateColumn = $this->columnExists('can_update_tickets');
-            $hasReadColumn = $this->columnExists('can_read_tickets');
-            $hasSearchColumn = $this->columnExists('can_search_tickets');
-            $hasDeleteColumn = $this->columnExists('can_delete_tickets');
-            $hasStatsColumn = $this->columnExists('can_read_stats');
-            $hasSubticketColumn = $this->columnExists('can_manage_subtickets');
+            $permissions = self::availablePermissions();
 
             // Only keys shown in the form; a key created after the form was
             // opened keeps its permissions
@@ -223,64 +207,17 @@ class ApiEndpointsConfig extends PluginConfig {
                 fn(int $id) => $id > 0
             )));
 
-            $createPermissions = isset($_POST['api_key_create_permissions'])
-                ? $_POST['api_key_create_permissions']
-                : array();
-            $updatePermissions = isset($_POST['api_key_update_permissions'])
-                ? $_POST['api_key_update_permissions']
-                : array();
-            $readPermissions = isset($_POST['api_key_read_permissions'])
-                ? $_POST['api_key_read_permissions']
-                : array();
-            $searchPermissions = isset($_POST['api_key_search_permissions'])
-                ? $_POST['api_key_search_permissions']
-                : array();
-            $deletePermissions = isset($_POST['api_key_delete_permissions'])
-                ? $_POST['api_key_delete_permissions']
-                : array();
-            $statsPermissions = isset($_POST['api_key_stats_permissions'])
-                ? $_POST['api_key_stats_permissions']
-                : array();
-            $subticketPermissions = isset($_POST['api_key_subticket_permissions'])
-                ? $_POST['api_key_subticket_permissions']
-                : array();
-
             foreach ($shownKeyIds as $apiKeyId) {
-
-                // Check if permissions are set for this API key (checkbox was checked)
-                $canCreate = isset($createPermissions[$apiKeyId]) ? 1 : 0;
-                $canUpdate = isset($updatePermissions[$apiKeyId]) ? 1 : 0;
-                $canRead = isset($readPermissions[$apiKeyId]) ? 1 : 0;
-                $canSearch = isset($searchPermissions[$apiKeyId]) ? 1 : 0;
-                $canDelete = isset($deletePermissions[$apiKeyId]) ? 1 : 0;
-                $canStats = isset($statsPermissions[$apiKeyId]) ? 1 : 0;
-                $canSubticket = isset($subticketPermissions[$apiKeyId]) ? 1 : 0;
-
-                // Build UPDATE SQL with validated columns and escaped values
-                // Using backticks for column names and casting values to int for SQL safety
+                // A cleared checkbox is not sent and is saved as revoked.
+                // Column names come from the Permission enum, values are ints.
                 $setClauses = array();
-
-                // Always update can_create_tickets (it should always exist)
-                $setClauses[] = sprintf('`can_create_tickets` = %d', (int)$canCreate);
-
-                // Add other columns only if they exist (validated through whitelist)
-                if ($hasUpdateColumn) {
-                    $setClauses[] = sprintf('`can_update_tickets` = %d', (int)$canUpdate);
-                }
-                if ($hasReadColumn) {
-                    $setClauses[] = sprintf('`can_read_tickets` = %d', (int)$canRead);
-                }
-                if ($hasSearchColumn) {
-                    $setClauses[] = sprintf('`can_search_tickets` = %d', (int)$canSearch);
-                }
-                if ($hasDeleteColumn) {
-                    $setClauses[] = sprintf('`can_delete_tickets` = %d', (int)$canDelete);
-                }
-                if ($hasStatsColumn) {
-                    $setClauses[] = sprintf('`can_read_stats` = %d', (int)$canStats);
-                }
-                if ($hasSubticketColumn) {
-                    $setClauses[] = sprintf('`can_manage_subtickets` = %d', (int)$canSubticket);
+                foreach ($permissions as $permission) {
+                    $checked = (array)($_POST[self::checkboxName($permission)] ?? []);
+                    $setClauses[] = sprintf(
+                        '`%s` = %d',
+                        $permission->value,
+                        isset($checked[$apiKeyId]) ? 1 : 0
+                    );
                 }
 
                 // Execute UPDATE with properly validated and escaped values
@@ -302,30 +239,19 @@ class ApiEndpointsConfig extends PluginConfig {
     /**
      * Render API Key Permissions Table
      *
-     * Displays all API keys with their permissions as checkboxes.
-     * The can_update_tickets permission is editable, while can_create_tickets
-     * is shown as read-only for reference.
+     * Displays all API keys with one checkbox per permission (Permission
+     * enum) whose column exists in the API key table.
      *
      * @return string HTML table with API key permissions
      */
     static function renderApiKeyPermissionsTable() {
-        // Check which permission columns exist using secure helper method
-        $hasUpdateColumn = self::columnExistsStatic('can_update_tickets');
-        $hasReadColumn = self::columnExistsStatic('can_read_tickets');
-        $hasSearchColumn = self::columnExistsStatic('can_search_tickets');
-        $hasDeleteColumn = self::columnExistsStatic('can_delete_tickets');
-        $hasStatsColumn = self::columnExistsStatic('can_read_stats');
-        $hasSubticketColumn = self::columnExistsStatic('can_manage_subtickets');
+        // Only permissions whose column exists (whitelisted by the enum)
+        $permissions = self::availablePermissions();
 
-        // Query all API keys (conditionally include columns)
-        $columns = 'id, ipaddr, apikey, isactive, can_create_tickets';
-        if ($hasUpdateColumn) $columns .= ', can_update_tickets';
-        if ($hasReadColumn) $columns .= ', can_read_tickets';
-        if ($hasSearchColumn) $columns .= ', can_search_tickets';
-        if ($hasDeleteColumn) $columns .= ', can_delete_tickets';
-        if ($hasStatsColumn) $columns .= ', can_read_stats';
-        if ($hasSubticketColumn) $columns .= ', can_manage_subtickets';
-        $columns .= ', created, updated';
+        // Query all API keys with the existing permission columns
+        $columns = 'id, ipaddr, apikey, isactive, '
+            . implode(', ', array_map(fn(Permission $p) => $p->value, $permissions))
+            . ', created, updated';
 
         $sql = "SELECT $columns FROM " . API_KEY_TABLE . " ORDER BY created DESC";
         $result = db_query($sql);
@@ -389,13 +315,6 @@ class ApiEndpointsConfig extends PluginConfig {
             $apiKeyFull = htmlspecialchars($row['apikey']);
             $apiKeyTruncated = substr($apiKeyFull, 0, 8) . '...' . substr($apiKeyFull, -8);
             $isActive = (int)$row['isactive'];
-            $canCreate = (int)$row['can_create_tickets'];
-            $canUpdate = ($hasUpdateColumn && isset($row['can_update_tickets'])) ? (int)$row['can_update_tickets'] : 0;
-            $canRead = ($hasReadColumn && isset($row['can_read_tickets'])) ? (int)$row['can_read_tickets'] : 0;
-            $canSearch = ($hasSearchColumn && isset($row['can_search_tickets'])) ? (int)$row['can_search_tickets'] : 0;
-            $canDelete = ($hasDeleteColumn && isset($row['can_delete_tickets'])) ? (int)$row['can_delete_tickets'] : 0;
-            $canStats = ($hasStatsColumn && isset($row['can_read_stats'])) ? (int)$row['can_read_stats'] : 0;
-            $canSubticket = ($hasSubticketColumn && isset($row['can_manage_subtickets'])) ? (int)$row['can_manage_subtickets'] : 0;
             $created = htmlspecialchars($row['created']);
 
             $statusClass = $isActive ? 'status-active' : 'status-inactive';
@@ -420,92 +339,16 @@ class ApiEndpointsConfig extends PluginConfig {
             $html .= '<strong style="display: block; margin-bottom: 12px;">API Endpoint Permissions:</strong>';
             $html .= '<div class="permissions-grid">';
 
-            // Permission: Create Tickets
-            $html .= '<div class="permission-item">';
-            $html .= '<input type="checkbox" name="api_key_create_permissions[' . $apiKeyId . ']" ' .
-                     'value="1" class="permission-checkbox" id="create_' . $apiKeyId . '" ' .
-                     ($canCreate ? 'checked' : '') . ' />';
-            $html .= '<label for="create_' . $apiKeyId . '">';
-            $html .= '<strong>Create Tickets</strong>';
-            $html .= '<span class="permission-endpoint">POST /tickets</span>';
-            $html .= '</label>';
-            $html .= '</div>';
-
-            // Permission: Update Tickets (only if column exists)
-            if ($hasUpdateColumn) {
+            foreach ($permissions as $permission) {
+                $id = $permission->formKey() . '_' . $apiKeyId;
+                $checked = !empty($row[$permission->value]);
                 $html .= '<div class="permission-item">';
-                $html .= '<input type="checkbox" name="api_key_update_permissions[' . $apiKeyId . ']" ' .
-                         'value="1" class="permission-checkbox" id="update_' . $apiKeyId . '" ' .
-                         ($canUpdate ? 'checked' : '') . ' />';
-                $html .= '<label for="update_' . $apiKeyId . '">';
-                $html .= '<strong>Update Tickets</strong>';
-                $html .= '<span class="permission-endpoint">PATCH/PUT /tickets/:number</span>';
-                $html .= '</label>';
-                $html .= '</div>';
-            }
-
-            // Permission: Read Tickets (only if column exists)
-            if ($hasReadColumn) {
-                $html .= '<div class="permission-item">';
-                $html .= '<input type="checkbox" name="api_key_read_permissions[' . $apiKeyId . ']" ' .
-                         'value="1" class="permission-checkbox" id="read_' . $apiKeyId . '" ' .
-                         ($canRead ? 'checked' : '') . ' />';
-                $html .= '<label for="read_' . $apiKeyId . '">';
-                $html .= '<strong>Read Tickets</strong>';
-                $html .= '<span class="permission-endpoint">GET /tickets/:number</span>';
-                $html .= '</label>';
-                $html .= '</div>';
-            }
-
-            // Permission: Search Tickets (only if column exists)
-            if ($hasSearchColumn) {
-                $html .= '<div class="permission-item">';
-                $html .= '<input type="checkbox" name="api_key_search_permissions[' . $apiKeyId . ']" ' .
-                         'value="1" class="permission-checkbox" id="search_' . $apiKeyId . '" ' .
-                         ($canSearch ? 'checked' : '') . ' />';
-                $html .= '<label for="search_' . $apiKeyId . '">';
-                $html .= '<strong>Search Tickets</strong>';
-                $html .= '<span class="permission-endpoint">GET /tickets/search</span>';
-                $html .= '</label>';
-                $html .= '</div>';
-            }
-
-            // Permission: Delete Tickets (only if column exists)
-            if ($hasDeleteColumn) {
-                $html .= '<div class="permission-item">';
-                $html .= '<input type="checkbox" name="api_key_delete_permissions[' . $apiKeyId . ']" ' .
-                         'value="1" class="permission-checkbox" id="delete_' . $apiKeyId . '" ' .
-                         ($canDelete ? 'checked' : '') . ' />';
-                $html .= '<label for="delete_' . $apiKeyId . '">';
-                $html .= '<strong>Delete Tickets</strong>';
-                $html .= '<span class="permission-endpoint">DELETE /tickets/:number</span>';
-                $html .= '</label>';
-                $html .= '</div>';
-            }
-
-            // Permission: Read Stats (only if column exists)
-            if ($hasStatsColumn) {
-                $html .= '<div class="permission-item">';
-                $html .= '<input type="checkbox" name="api_key_stats_permissions[' . $apiKeyId . ']" ' .
-                         'value="1" class="permission-checkbox" id="stats_' . $apiKeyId . '" ' .
-                         ($canStats ? 'checked' : '') . ' />';
-                $html .= '<label for="stats_' . $apiKeyId . '">';
-                $html .= '<strong>Read Stats</strong>';
-                $html .= '<span class="permission-endpoint">GET /tickets/stats</span>';
-                $html .= '</label>';
-                $html .= '</div>';
-            }
-
-            // Permission: Manage Subtickets (only if column exists)
-            // Note: Always show checkbox, plugin check happens at API request time
-            if ($hasSubticketColumn) {
-                $html .= '<div class="permission-item">';
-                $html .= '<input type="checkbox" name="api_key_subticket_permissions[' . $apiKeyId . ']" ' .
-                         'value="1" class="permission-checkbox" id="subticket_' . $apiKeyId . '" ' .
-                         ($canSubticket ? 'checked' : '') . ' />';
-                $html .= '<label for="subticket_' . $apiKeyId . '">';
-                $html .= '<strong>Manage Subtickets</strong>';
-                $html .= '<span class="permission-endpoint">Subticket Operations</span>';
+                $html .= '<input type="checkbox" name="' . self::checkboxName($permission) . '[' . $apiKeyId . ']" '
+                    . 'value="1" class="permission-checkbox" id="' . $id . '" '
+                    . ($checked ? 'checked' : '') . ' />';
+                $html .= '<label for="' . $id . '">';
+                $html .= '<strong>' . htmlspecialchars($permission->label()) . '</strong>';
+                $html .= '<span class="permission-endpoint">' . htmlspecialchars($permission->endpoint()) . '</span>';
                 $html .= '</label>';
                 $html .= '</div>';
             }

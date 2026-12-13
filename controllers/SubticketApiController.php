@@ -5,11 +5,9 @@ require_once __DIR__ . '/ExtendedTicketApiController.php';
 /**
  * Subticket API Controller
  *
- * GREEN PHASE: Minimal implementation for permission checks and plugin detection
- *
- * Handles Subticket-specific operations with permission checks:
- * - Permission check: can_manage_subtickets
- * - Plugin detection: subticket-manager plugin availability
+ * Parent/child links between tickets: get parent, list children, link and
+ * unlink. Needs the can_manage_subtickets permission (and can_read_tickets
+ * for the calls that return ticket data) and the Subticket Manager plugin.
  */
 class SubticketApiController extends ExtendedTicketApiController {
 
@@ -80,12 +78,7 @@ class SubticketApiController extends ExtendedTicketApiController {
         // Get API key
         $key = $this->resolveApiKey();
 
-        if (!$key) {
-            return false;
-        }
-
-        // Check in ht array (osTicket's API class stores data in ht array)
-        return isset($key->ht['can_manage_subtickets']) && $key->ht['can_manage_subtickets'];
+        return $key && PermissionChecker::getInstance()->has($key, Permission::ManageSubtickets);
     }
 
     /**
@@ -390,31 +383,6 @@ class SubticketApiController extends ExtendedTicketApiController {
         }
 
         throw new Exception('Subticket plugin not available or not active', 501);
-    }
-
-    /**
-     * Check if Subticket Manager Plugin is available
-     *
-     * @return bool True if plugin is available and can be instantiated
-     */
-    public function isSubticketPluginAvailable(): bool {
-        try {
-            $this->getSubticketPlugin();
-            return true;
-        } catch (Exception $e) {
-            return false;
-        }
-    }
-
-    /**
-     * Check if API key can use subticket operations
-     *
-     * Combines permission check AND plugin availability check
-     *
-     * @return bool True if both conditions are met
-     */
-    public function canUseSubtickets(): bool {
-        return $this->hasSubticketPermission() && $this->isSubticketPluginAvailable();
     }
 
     /**

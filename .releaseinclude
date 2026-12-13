@@ -14,10 +14,6 @@ controllers/SubticketApiController.php
 # Libraries
 lib/
 
-# Assets
-assets/
-assets/admin-apikey-extension.js
-
 # Documentation
 README.md
 CHANGELOG.md

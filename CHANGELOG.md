@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Removed
+- The unused admin script `assets/admin-apikey-extension.js`; it was shipped but never loaded. The permission table in the plugin settings now takes its labels and endpoints from the same list as the database columns, so the stats permission is labelled "Read Statistics". (#21)
 - The endpoint scripts in `api/` and `htaccess.template`. On upgrade the plugin removes the scripts it copied into osTicket's `/api/` in earlier versions (including those of v1.0.0) and its rewrite block from `/api/.htaccess`; other files and rules there stay untouched. To go back to an earlier version afterwards, delete and install the plugin again (or clear its "Installed Version" setting) so that version deploys its scripts again. (#17)
 
 ### Fixed

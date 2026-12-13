@@ -57,61 +57,6 @@ class PermissionChecker
     }
 
     /**
-     * Check if API key has any of the given permissions
-     *
-     * @param API $apiKey The API key object
-     * @param Permission ...$permissions Permissions to check (OR logic)
-     * @return bool True if at least one permission granted
-     */
-    public function hasAny(API $apiKey, Permission ...$permissions): bool
-    {
-        foreach ($permissions as $permission) {
-            if ($this->has($apiKey, $permission)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Check if API key has all of the given permissions
-     *
-     * @param API $apiKey The API key object
-     * @param Permission ...$permissions Permissions to check (AND logic)
-     * @return bool True if all permissions granted
-     */
-    public function hasAll(API $apiKey, Permission ...$permissions): bool
-    {
-        foreach ($permissions as $permission) {
-            if (!$this->has($apiKey, $permission)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Get list of granted permissions for an API key
-     *
-     * @param API $apiKey The API key object
-     * @return array<Permission> List of granted permissions
-     */
-    public function getGrantedPermissions(API $apiKey): array
-    {
-        $granted = [];
-
-        foreach (Permission::cases() as $permission) {
-            if ($this->has($apiKey, $permission)) {
-                $granted[] = $permission;
-            }
-        }
-
-        return $granted;
-    }
-
-    /**
      * Singleton instance for convenience
      *
      * @var self|null

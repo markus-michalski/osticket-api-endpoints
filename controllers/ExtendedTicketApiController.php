@@ -321,20 +321,15 @@ class ExtendedTicketApiController extends TicketApiController {
         }
 
         // Apply the validated changes
-        $updated = false;
 
         if ($deptId !== null && $ticket->getDeptId() != $deptId) {
-            if ($ticket->setDeptId($deptId)) {
-                $updated = true;
-            }
+            $ticket->setDeptId($deptId);
         }
 
         if ($topicId !== null && $ticket->getTopicId() != $topicId) {
             // Direct DB update via ht array (topic_id field)
             $ticket->ht['topic_id'] = $topicId;
-            if ($ticket->save()) {
-                $updated = true;
-            }
+            $ticket->save();
         }
 
         // Set as subticket unless already a child of this parent
@@ -342,32 +337,23 @@ class ExtendedTicketApiController extends TicketApiController {
             if (method_exists($ticket, 'setPid')) {
                 $ticket->setPid($parentId);
                 $ticket->save();
-                $updated = true;
             }
         }
 
         if ($statusId !== null && $ticket->getStatusId() != $statusId) {
-            if ($ticket->setStatus($statusId)) {
-                $updated = true;
-            }
+            $ticket->setStatus($statusId);
         }
 
         if ($slaId !== null && $ticket->getSLAId() != $slaId) {
-            if ($ticket->setSLAId($slaId)) {
-                $updated = true;
-            }
+            $ticket->setSLAId($slaId);
         }
 
         if ($priorityId !== null && (int)$ticket->getPriorityId() !== $priorityId) {
-            if ($this->setTicketPriority($ticket, $priorityId)) {
-                $updated = true;
-            }
+            $this->setTicketPriority($ticket, $priorityId);
         }
 
         if ($staffId !== null && $ticket->getStaffId() != $staffId) {
-            if ($ticket->setStaffId($staffId)) {
-                $updated = true;
-            }
+            $ticket->setStaffId($staffId);
         }
 
         // Only update if different (normalize both for comparison)
@@ -384,9 +370,7 @@ class ExtendedTicketApiController extends TicketApiController {
                 }
             }
 
-            if ($ticket->save()) {
-                $updated = true;
-            }
+            $ticket->save();
         }
 
         // Post internal note if provided (internal staff note)
@@ -416,9 +400,7 @@ class ExtendedTicketApiController extends TicketApiController {
                 $noteVars['attachments'] = self::convertDataUriAttachments($data['attachments']);
             }
 
-            if ($ticket->postNote($noteVars, $errors, false, false)) {
-                $updated = true;
-            } else {
+            if (!$ticket->postNote($noteVars, $errors, false, false)) {
                 throw new Exception('Failed to post note: ' . implode(', ', $errors), 400);
             }
 
@@ -526,13 +508,12 @@ class ExtendedTicketApiController extends TicketApiController {
     }
 
     // =========================================================================
-    // Validation Delegation Methods (backward compatibility)
-    // All validation logic has been extracted to TicketValidatorService
+    // Checks of the extended create parameters (used by the plugin's create
+    // route before the ticket is created)
     // =========================================================================
 
     /**
      * Validate format parameter
-     * @deprecated Use TicketValidatorService::getInstance()->validateFormat() directly
      */
     public function validateFormat(?string $format): string
     {
@@ -541,7 +522,6 @@ class ExtendedTicketApiController extends TicketApiController {
 
     /**
      * Check if Markdown Support Plugin is active
-     * @deprecated Use TicketValidatorService::getInstance()->isMarkdownPluginActive() directly
      */
     public function isMarkdownPluginActive(): bool
     {
@@ -550,7 +530,6 @@ class ExtendedTicketApiController extends TicketApiController {
 
     /**
      * Validate department ID
-     * @deprecated Use TicketValidatorService::getInstance()->validateDepartmentId() directly
      */
     public function validateDepartmentId(int|string $deptId): int
     {
@@ -558,98 +537,11 @@ class ExtendedTicketApiController extends TicketApiController {
     }
 
     /**
-     * Validate parent ticket ID (for subtickets)
-     * @deprecated Use TicketValidatorService::getInstance()->validateParentTicketId() directly
+     * Validate parent ticket number (for subtickets)
      */
     public function validateParentTicketId(int|string $parentId): int
     {
         return $this->validator->validateParentTicketId($parentId);
-    }
-
-    /**
-     * Validate topic ID (Help Topic)
-     * @deprecated Use TicketValidatorService::getInstance()->validateTopicId() directly
-     */
-    public function validateTopicId(int|string $topicId): int
-    {
-        return $this->validator->validateTopicId($topicId);
-    }
-
-    /**
-     * Validate status ID
-     * @deprecated Use TicketValidatorService::getInstance()->validateStatusId() directly
-     */
-    public function validateStatusId(int|string $statusId): int
-    {
-        return $this->validator->validateStatusId($statusId);
-    }
-
-    /**
-     * Validate SLA ID
-     * @deprecated Use TicketValidatorService::getInstance()->validateSlaId() directly
-     */
-    public function validateSlaId(int|string $slaId): int
-    {
-        return $this->validator->validateSlaId($slaId);
-    }
-
-    /**
-     * Validate staff ID
-     * @deprecated Use TicketValidatorService::getInstance()->validateStaffId() directly
-     */
-    public function validateStaffId(int|string $staffId, ?int $deptId = null): int
-    {
-        return $this->validator->validateStaffId($staffId, $deptId);
-    }
-
-    // =========================================================================
-    // Permission Check Delegation Methods (backward compatibility)
-    // All permission logic has been extracted to PermissionChecker
-    // =========================================================================
-
-    /**
-     * Check if API key has UPDATE permission
-     * @deprecated Use PermissionChecker::getInstance()->require() directly
-     */
-    private function requireUpdatePermission($key): void
-    {
-        $this->permissionChecker->require($key, Permission::UpdateTickets, 'update tickets');
-    }
-
-    /**
-     * Check if API key has READ permission
-     * @deprecated Use PermissionChecker::getInstance()->require() directly
-     */
-    private function requireReadPermission($key, string $context = 'tickets'): void
-    {
-        $this->permissionChecker->require($key, Permission::ReadTickets, $context);
-    }
-
-    /**
-     * Check if API key has STATS permission
-     * @deprecated Use PermissionChecker::getInstance()->require() directly
-     */
-    private function requireStatsPermission($key): void
-    {
-        $this->permissionChecker->require($key, Permission::ReadStats, 'ticket statistics');
-    }
-
-    /**
-     * Check if API key has SEARCH permission
-     * @deprecated Use PermissionChecker::getInstance()->require() directly
-     */
-    private function requireSearchPermission($key): void
-    {
-        $this->permissionChecker->require($key, Permission::SearchTickets, 'search tickets');
-    }
-
-    /**
-     * Check if API key has DELETE permission
-     * @deprecated Use PermissionChecker::getInstance()->require() directly
-     */
-    private function requireDeletePermission($key): void
-    {
-        $this->permissionChecker->require($key, Permission::DeleteTickets, 'delete tickets');
     }
 
     /**
@@ -663,7 +555,7 @@ class ExtendedTicketApiController extends TicketApiController {
     {
         // Get API key and check READ permission
         $key = $this->requireApiKey();
-        $this->requireReadPermission($key);
+        $this->permissionChecker->require($key, Permission::ReadTickets, 'tickets');
 
         // Delegate to TicketService
         return $this->ticketService->getTicket($ticketIdentifier);
@@ -685,7 +577,7 @@ class ExtendedTicketApiController extends TicketApiController {
     public function downloadAttachment(int $fileId): array
     {
         $key = $this->requireApiKey();
-        $this->requireReadPermission($key, 'attachments');
+        $this->permissionChecker->require($key, Permission::ReadTickets, 'attachments');
 
         require_once __DIR__ . '/../lib/Services/AttachmentService.php';
         $attachmentService = AttachmentService::getInstance();
@@ -711,7 +603,7 @@ class ExtendedTicketApiController extends TicketApiController {
                 throw new Exception('API key not authorized', 401);
             }
 
-            $this->requireDeletePermission($key);
+            $this->permissionChecker->require($key, Permission::DeleteTickets, 'delete tickets');
 
             // Delegate to TicketService
             return $this->ticketService->deleteTicket($ticketNumber);
@@ -740,7 +632,7 @@ class ExtendedTicketApiController extends TicketApiController {
             if (!$key) {
                 throw new Exception('API key not authorized', 401);
             }
-            $this->requireStatsPermission($key);
+            $this->permissionChecker->require($key, Permission::ReadStats, 'ticket statistics');
 
             // Delegate to TicketService
             return $this->ticketService->getTicketStats();
@@ -765,7 +657,7 @@ class ExtendedTicketApiController extends TicketApiController {
     {
         // Get API key and check SEARCH permission
         $key = $this->requireApiKey();
-        $this->requireSearchPermission($key);
+        $this->permissionChecker->require($key, Permission::SearchTickets, 'search tickets');
 
         foreach (self::SEARCH_PARAMETERS as $name) {
             if (isset($params[$name]) && !is_scalar($params[$name])) {
@@ -791,7 +683,7 @@ class ExtendedTicketApiController extends TicketApiController {
             if (!$key) {
                 throw new Exception('API key not authorized', 401);
             }
-            $this->requireStatsPermission($key);
+            $this->permissionChecker->require($key, Permission::ReadStats, 'ticket statistics');
 
             // Delegate to TicketService
             return $this->ticketService->getTicketStatuses();

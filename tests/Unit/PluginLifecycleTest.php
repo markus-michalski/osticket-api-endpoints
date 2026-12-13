@@ -119,6 +119,27 @@ class PluginLifecycleTest extends TestCase
     }
 
     #[Test]
+    public function addsEveryPluginPermissionColumnAfterThePreviousOne(): void
+    {
+        TestDb::$handler = fn(string $sql) => str_starts_with($sql, 'SHOW COLUMNS') ? [] : true;
+        $errors = [];
+
+        $this->assertTrue($this->plugin('3.0.0', null)->extendApiKeyTable($errors));
+
+        $alters = array_values(array_filter(TestDb::$queries, fn($q) => str_starts_with($q, 'ALTER')));
+        $expected = [];
+        foreach (Permission::pluginColumns() as $permission) {
+            $expected[] = sprintf(
+                'ALTER TABLE `ost_api_key` ADD COLUMN `%s` TINYINT(1) UNSIGNED NOT NULL DEFAULT 0 AFTER `%s`',
+                $permission->value,
+                $permission->previous()->value
+            );
+        }
+        $this->assertSame($expected, $alters);
+        $this->assertSame([], $errors);
+    }
+
+    #[Test]
     public function upgradesOnceWhenThePackagedVersionIsNew(): void
     {
         $this->columnsExist();

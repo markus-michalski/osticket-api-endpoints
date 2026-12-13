@@ -14,6 +14,7 @@ require_once __DIR__ . '/lib/ApiBootstrap.php';
 require_once __DIR__ . '/lib/ApiEndpointHandlers.php';
 require_once __DIR__ . '/lib/ApiEndpointRoutes.php';
 require_once __DIR__ . '/lib/LegacyApiCleanup.php';
+require_once __DIR__ . '/lib/Enums/Permission.php';
 
 /**
  * API Endpoints Plugin for osTicket 1.18.x
@@ -79,146 +80,6 @@ class ApiEndpointsPlugin extends Plugin {
         Signal::connect('api', array($this, 'onApiRequest'));
     }
 
-
-    /**
-     * Inject Admin UI extensions (JavaScript for API Key form)
-     *
-     * Called during bootstrap() to inject JavaScript into API Key admin pages
-     */
-    function injectAdminUi() {
-        global $ost;
-
-        // Check if we're on the API Keys page
-        if (!isset($_SERVER['SCRIPT_NAME']) ||
-            !preg_match('#/scp/apikeys\.php#', $_SERVER['SCRIPT_NAME'])) {
-            return;
-        }
-
-        // Check if $ost is available
-        if (!$ost) {
-            return;
-        }
-
-        // Get API key data if editing existing key
-        $apiKeyId = isset($_REQUEST['id']) ? (int)$_REQUEST['id'] : 0;
-        $canUpdateTickets = '0';
-
-        if ($apiKeyId) {
-            // Secure: Cast to integer to prevent SQL injection
-            $sql = sprintf(
-                'SELECT can_update_tickets FROM %s WHERE id = %d',
-                API_KEY_TABLE,
-                (int)$apiKeyId
-            );
-            $result = db_query($sql);
-            if ($result && ($row = db_fetch_array($result))) {
-                $canUpdateTickets = $row['can_update_tickets'] ?? '0';
-            }
-        }
-
-        // Build JavaScript code
-        $pluginUrl = $this->getPluginUrl();
-        $jsCode = sprintf(
-            '<script>
-            console.log("API Endpoints Plugin: Injecting admin UI extension");
-            console.log("Plugin URL: %s");
-            console.log("Can Update Tickets Value: %s");
-            // Pass current value to JavaScript via hidden input
-            $(document).ready(function() {
-                $("<input type=\"hidden\" name=\"can_update_tickets_value\" value=\"%s\">").appendTo("form");
-            });
-            </script>
-            <script src="%sassets/admin-apikey-extension.js"></script>',
-            $pluginUrl,
-            $canUpdateTickets,
-            $canUpdateTickets,
-            $pluginUrl
-        );
-
-        // Inject into page header
-        $ost->addExtraHeader($jsCode);
-    }
-
-    /**
-     * Handle API Key form submission
-     *
-     * Saves can_update_tickets permission when API Key form is submitted
-     */
-    function handleApiKeyFormSubmission() {
-        // Check if this is an API Key form submission
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST' ||
-            !isset($_SERVER['SCRIPT_NAME']) ||
-            !preg_match('#/scp/apikeys\.php#', $_SERVER['SCRIPT_NAME'])) {
-            return;
-        }
-
-        // Check if this is an add or update action
-        if (!isset($_POST['do']) || !in_array($_POST['do'], ['add', 'update'])) {
-            return;
-        }
-
-        // Get the can_update_tickets value from POST
-        $canUpdateTickets = isset($_POST['can_update_tickets']) ? 1 : 0;
-
-        // For add action, we need to wait until after the key is created
-        // We'll use a shutdown function to update it
-        if ($_POST['do'] === 'add') {
-            $plugin = $this;
-            register_shutdown_function(function() use ($canUpdateTickets, $plugin) {
-                $plugin->updateLatestApiKeyPermission($canUpdateTickets);
-            });
-        }
-        // For update action, we can update directly
-        else if ($_POST['do'] === 'update' && isset($_POST['id'])) {
-            $this->updateApiKeyPermission((int)$_POST['id'], $canUpdateTickets);
-        }
-    }
-
-    /**
-     * Update can_update_tickets permission for a specific API Key
-     *
-     * @param int $apiKeyId API Key ID
-     * @param int $canUpdate Permission value (0 or 1)
-     */
-    function updateApiKeyPermission($apiKeyId, $canUpdate) {
-        $sql = sprintf(
-            'UPDATE %s SET can_update_tickets = %d WHERE id = %d',
-            API_KEY_TABLE,
-            $canUpdate ? 1 : 0,
-            $apiKeyId
-        );
-
-        db_query($sql);
-    }
-
-    /**
-     * Update can_update_tickets permission for the latest created API Key
-     *
-     * @param int $canUpdate Permission value (0 or 1)
-     */
-    function updateLatestApiKeyPermission($canUpdate) {
-        // Get the latest API key ID
-        $sql = sprintf(
-            'SELECT id FROM %s ORDER BY id DESC LIMIT 1',
-            API_KEY_TABLE
-        );
-
-        $result = db_query($sql);
-        if ($result && ($row = db_fetch_array($result))) {
-            $this->updateApiKeyPermission($row['id'], $canUpdate);
-        }
-    }
-
-
-    /**
-     * Get plugin URL for assets
-     *
-     * @return string Plugin URL
-     */
-    function getPluginUrl() {
-        $pluginDir = basename(dirname(__FILE__));
-        return ROOT_PATH . 'include/plugins/' . $pluginDir . '/';
-    }
 
     /**
      * Signal handler for API requests
@@ -598,117 +459,18 @@ class ApiEndpointsPlugin extends Plugin {
     function extendApiKeyTable(&$errors) {
         $success = true;
 
-        // Define columns to add with their definitions and position
-        $columns = array(
-            array(
-                'name' => 'can_update_tickets',
-                'definition' => 'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
-                'after' => 'can_create_tickets'
-            ),
-            array(
-                'name' => 'can_read_tickets',
-                'definition' => 'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
-                'after' => 'can_update_tickets'
-            ),
-            array(
-                'name' => 'can_search_tickets',
-                'definition' => 'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
-                'after' => 'can_read_tickets'
-            ),
-            array(
-                'name' => 'can_delete_tickets',
-                'definition' => 'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
-                'after' => 'can_search_tickets'
-            ),
-            array(
-                'name' => 'can_read_stats',
-                'definition' => 'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
-                'after' => 'can_delete_tickets'
-            ),
-            array(
-                'name' => 'can_manage_subtickets',
-                'definition' => 'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
-                'after' => 'can_read_stats'
-            )
-        );
-
-        // Add each column using helper method
-        foreach ($columns as $column) {
+        // One column per permission of the plugin, each after the previous
+        // one, so the table keeps the order of the Permission enum
+        foreach (Permission::pluginColumns() as $permission) {
             if (!$this->addColumnIfNotExists(
-                $column['name'],
-                $column['definition'],
-                $column['after'],
+                $permission->value,
+                'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
+                $permission->previous()->value,
                 $errors
             )) {
                 $success = false;
             }
         }
-
-        return $success;
-    }
-
-    /**
-     * Helper: Remove column from API key table if it exists
-     *
-     * @param string $columnName Column name to remove
-     * @return bool True on success
-     */
-    private function removeColumnIfExists($columnName) {
-        $table = API_KEY_TABLE;
-
-        // Secure: Escape column name for LIKE query
-        $escapedColumnName = db_real_escape($columnName);
-        $sql = sprintf("SHOW COLUMNS FROM `%s` LIKE '%s'", $table, $escapedColumnName);
-        $result = db_query($sql);
-
-        if ($result && db_num_rows($result) > 0) {
-            // Column exists, remove it
-            error_log('[API Endpoints] Removing column: ' . $columnName);
-            $sql = sprintf("ALTER TABLE `%s` DROP COLUMN `%s`", $table, $columnName);
-            if (!db_query($sql)) {
-                error_log('[API Endpoints] FAILED to remove column: ' . $columnName);
-                return false;
-            }
-            error_log('[API Endpoints] Successfully removed column: ' . $columnName);
-        } else {
-            error_log('[API Endpoints] Column does not exist (already removed?): ' . $columnName);
-        }
-
-        return true;
-    }
-
-    /**
-     * Remove extended columns from API Key table
-     *
-     * @return bool True on success
-     */
-    function removeApiKeyTableExtensions() {
-        error_log('[API Endpoints] Removing database columns from api_key table...');
-        $success = true;
-        $removed_count = 0;
-        $failed_count = 0;
-
-        // List of columns to remove (in reverse order of adding)
-        $columnsToRemove = array(
-            'can_manage_subtickets',
-            'can_read_stats',
-            'can_delete_tickets',
-            'can_search_tickets',
-            'can_read_tickets',
-            'can_update_tickets'
-        );
-
-        // Remove each column using helper method
-        foreach ($columnsToRemove as $columnName) {
-            if ($this->removeColumnIfExists($columnName)) {
-                $removed_count++;
-            } else {
-                $failed_count++;
-                $success = false;
-            }
-        }
-
-        error_log(sprintf('[API Endpoints] Database cleanup: %d columns removed, %d failed', $removed_count, $failed_count));
 
         return $success;
     }
