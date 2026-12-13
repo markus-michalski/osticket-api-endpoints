@@ -191,4 +191,28 @@ class ApiRequestParserTest extends TestCase
             $this->assertSame(415, $e->getCode());
         }
     }
+
+    /**
+     * A missing XML extension is a fault of the server, not of the request:
+     * 500, with a message the client may read
+     */
+    #[Test]
+    public function aMissingXmlExtensionIsAServerError(): void
+    {
+        $parser = new class(fn(): string => '<ticket><a>1</a></ticket>') extends ApiRequestParser {
+            protected function xmlSupported(): bool
+            {
+                return false;
+            }
+        };
+
+        try {
+            $parser->parse('xml');
+            $this->fail('the XML body was parsed');
+        } catch (\ApiEndpoints\Exceptions\ApiException $e) {
+            $this->assertSame(500, $e->getStatus());
+            $this->assertTrue($e->isPublic());
+            $this->assertSame('XML extension not supported', $e->getMessage());
+        }
+    }
 }

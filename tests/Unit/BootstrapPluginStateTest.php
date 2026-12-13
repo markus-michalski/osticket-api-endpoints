@@ -86,15 +86,19 @@ class BootstrapPluginStateTest extends TestCase
     {
         $script = tempnam(sys_get_temp_dir(), 'legacy-probe');
         file_put_contents($script, "<?php\nrequire " . var_export(dirname(__DIR__, 2) . '/lib/ApiBootstrap.php', true)
-            . ";\nApiBootstrap::initialize();\n");
+            . ";\nregister_shutdown_function(fn() => fwrite(STDERR, '[status ' . http_response_code() . ']'));\n"
+            . "ApiBootstrap::initialize();\n");
 
         try {
+            // The status goes to stderr through a shutdown function; the
+            // body is on stdout
             $output = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1');
         } finally {
             unlink($script);
         }
 
-        $body = json_decode($output, true);
+        $this->assertStringEndsWith('[status 404]', $output, 'the answer is not a 404');
+        $body = json_decode(substr($output, 0, -strlen('[status 404]')), true);
         $this->assertIsArray($body, $output);
         $this->assertTrue($body['error']);
         $this->assertStringContainsString('/api/tickets/', $body['message']);

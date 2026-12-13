@@ -150,6 +150,14 @@ class ApiRequestParser
     }
 
     /**
+     * Whether osTicket's XML parser and PHP's XML extension are available
+     */
+    protected function xmlSupported(): bool
+    {
+        return class_exists('ApiXmlDataParser') && function_exists('xml_parser_create');
+    }
+
+    /**
      * @return array<string|int, mixed>
      */
     private function parseXml(string $body): array
@@ -158,7 +166,7 @@ class ApiRequestParser
             return [];
         }
 
-        if (!class_exists('ApiXmlDataParser') || !function_exists('xml_parser_create')) {
+        if (!$this->xmlSupported()) {
             // A server condition, not a fault of the request
             throw new ApiException('XML extension not supported', 500, true);
         }

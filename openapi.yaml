@@ -42,10 +42,12 @@ info:
     for `.xml`. `POST /tickets.email` answers errors as plain text.
 
     `401` means a missing or invalid API key, `403` a valid key without the
-    permission for the endpoint. Client errors (4xx) and `500` for a missing
-    or inactive Subticket Manager plugin return a descriptive message. Every
-    other error returns `500` with the generic message
-    `Internal server error`; details are written to the server log.
+    permission for the endpoint. Client errors (4xx), `500` for a missing or
+    inactive Subticket Manager plugin or a missing PHP XML extension, and
+    server errors that osTicket's own checks report (for example when it
+    cannot create a ticket) return a descriptive message. Every other error
+    returns `500` with the generic message `Internal server error`; details
+    are written to the server log.
 
     ## Response Formats
 
@@ -447,6 +449,17 @@ paths:
                   examples:
                     - '781259'
           application/xml:
+            schema:
+              type: object
+              required:
+                - childId
+              properties:
+                childId:
+                  type: string
+                  description: Child ticket number
+                  examples:
+                    - '781259'
+          application/x-www-form-urlencoded:
             schema:
               type: object
               required:
