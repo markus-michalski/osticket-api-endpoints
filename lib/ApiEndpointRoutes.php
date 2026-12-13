@@ -22,6 +22,10 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints;
+
+use UrlMatcher;
+
 final class ApiEndpointRoutes
 {
     private const NUMBER = '(?P<number>[^/.]+)';
@@ -120,8 +124,13 @@ final class ApiEndpointRoutes
     {
         $allowed = array_keys($methods);
 
-        return url($pattern, static function () use ($handlers, $allowed) {
-            return $handlers->methodNotAllowed($allowed);
+        // The dispatcher passes the URL parts positionally; the format, when
+        // the URL has one, is the last of them
+        return url($pattern, static function (...$parts) use ($handlers, $allowed) {
+            $last = end($parts);
+            $format = in_array($last, ['json', 'xml'], true) ? $last : 'json';
+
+            return $handlers->methodNotAllowed($allowed, $format);
         });
     }
 }

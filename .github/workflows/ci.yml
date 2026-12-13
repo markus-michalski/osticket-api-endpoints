@@ -63,7 +63,6 @@ jobs:
           test -f composer.json || { echo "Error: composer.json not found"; exit 1; }
           test -f .releaseinclude || { echo "Error: .releaseinclude not found"; exit 1; }
           test -f class.ApiEndpointsPlugin.php || { echo "Error: Main plugin class not found"; exit 1; }
-          test -d controllers || { echo "Error: controllers/ directory not found"; exit 1; }
           test -d lib || { echo "Error: lib/ directory not found"; exit 1; }
           test -d tests || { echo "Error: tests/ directory not found"; exit 1; }
           test -d vendor || echo "Warning: vendor/ not committed (expected, will be built on install)"
@@ -92,15 +91,23 @@ jobs:
       - name: Verify Controllers
         run: |
           echo "Checking controller files..."
-          test -f controllers/ExtendedTicketApiController.php || { echo "Error: ExtendedTicketApiController not found"; exit 1; }
-          test -f controllers/SubticketApiController.php || { echo "Error: SubticketApiController not found"; exit 1; }
+          test -f lib/Controllers/ExtendedTicketApiController.php || { echo "Error: ExtendedTicketApiController not found"; exit 1; }
+          test -f lib/Controllers/SubticketApiController.php || { echo "Error: SubticketApiController not found"; exit 1; }
           echo "✓ All controllers present"
+
+      - name: Verify entry points of old endpoint scripts
+        run: |
+          echo "Checking the files that endpoint scripts of older versions load..."
+          test -f lib/ApiBootstrap.php || { echo "Error: lib/ApiBootstrap.php (2.x scripts) not found"; exit 1; }
+          test -f controllers/ExtendedTicketApiController.php || { echo "Error: controllers/ExtendedTicketApiController.php (1.0.0 scripts) not found"; exit 1; }
+          test -f controllers/SubticketApiController.php || { echo "Error: controllers/SubticketApiController.php (1.0.0 scripts) not found"; exit 1; }
+          echo "✓ All entry points present"
 
       - name: Verify Library Files
         run: |
           echo "Checking library files..."
           test -f lib/XmlHelper.php || { echo "Error: XmlHelper not found"; exit 1; }
-          test -f lib/ApiBootstrap.php || { echo "Error: ApiBootstrap not found"; exit 1; }
+          test -f lib/Http/ApiBootstrap.php || { echo "Error: ApiBootstrap not found"; exit 1; }
           test -f lib/ApiEndpointRoutes.php || { echo "Error: ApiEndpointRoutes not found"; exit 1; }
           test -f lib/ApiEndpointHandlers.php || { echo "Error: ApiEndpointHandlers not found"; exit 1; }
           test -f lib/LegacyApiCleanup.php || { echo "Error: LegacyApiCleanup not found"; exit 1; }

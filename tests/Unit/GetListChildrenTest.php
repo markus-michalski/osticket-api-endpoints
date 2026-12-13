@@ -1,5 +1,6 @@
 <?php
 
+use ApiEndpoints\Controllers\SubticketApiController;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -374,7 +375,7 @@ class GetListChildrenTest extends TestCase {
     }
 
     /**
-     * ERROR CASE: Returns 501 when plugin not available
+     * ERROR CASE: Returns 500 when plugin not available
      *
      * Test Case:
      * - Parent ticket exists
@@ -382,12 +383,12 @@ class GetListChildrenTest extends TestCase {
      * - Subticket plugin is NOT available/installed
      *
      * Expected:
-     * - Throws Exception with code 501 (Not Implemented)
+     * - Throws UnavailableException (500)
      * - Error message: "Subticket plugin not available"
      *
      * Implementation Method: SubticketApiController->getList(int $parentId): array
      */
-    public function testReturns501WhenPluginNotAvailable(): void {
+    public function testReturns500WhenPluginNotAvailable(): void {
         // Arrange: Create parent ticket
         $parentTicket = new Ticket([
             'id' => 100,
@@ -405,7 +406,7 @@ class GetListChildrenTest extends TestCase {
 
         // Expect Exception
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Act: Try to get children without plugin
@@ -574,7 +575,7 @@ class GetListChildrenTest extends TestCase {
      */
     private function createSubticketController() {
         // This will fail in RED phase if method doesn't exist yet
-        require_once __DIR__ . '/../../controllers/SubticketApiController.php';
+        require_once __DIR__ . '/../../lib/Controllers/SubticketApiController.php';
         return new SubticketApiController();
     }
 }

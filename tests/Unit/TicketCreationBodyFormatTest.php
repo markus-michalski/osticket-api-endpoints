@@ -2,25 +2,47 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\ApiRequestParser;
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../../class.ApiEndpointsPlugin.php';
 
 /**
  * How POST /tickets.(xml|json|email) reads the request body.
  *
  * The plugin's route replaces osTicket's own ^/tickets\.(xml|json|email)$
  * route, so it takes over POST /tickets.xml. The handler parses JSON and XML
- * bodies through the controller's getRequest($format) with core validation
- * switched off, runs core validation on the core fields only after its own
- * checks have passed, leaves email bodies to the core create() path and
+ * bodies by the URL extension, with osTicket's own parser fixup and without
+ * core validation; runs core validation on the core fields only after its
+ * own checks have passed; leaves email bodies to the core create() path and
  * keeps reading form-encoded and multipart bodies from $_POST.
  */
+/**
+ * The plugin with a fixed raw request body instead of php://input
+ */
+class FixedBodyPlugin extends ApiEndpointsPlugin
+{
+    public string $body = '';
+    public int $reads = 0;
+
+    protected function requestParser(): ApiRequestParser
+    {
+        return new ApiRequestParser(function (): string {
+            $this->reads++;
+            return $this->body;
+        });
+    }
+}
+
 #[CoversClass(ApiEndpointsPlugin::class)]
 class TicketCreationBodyFormatTest extends TestCase
 {
-    private ApiEndpointsPlugin $plugin;
+    private FixedBodyPlugin $plugin;
+    private string $previousErrorLog;
 
     protected function setUp(): void
     {
@@ -31,6 +53,7 @@ class TicketCreationBodyFormatTest extends TestCase
         Ticket::$mockDataByNumber = [];
         Dept::$mockData = [];
         Http::reset();
+        Http::$throwOnResponse = true;
         TicketApiController::$mockRequestBody = null;
         TicketApiController::$lastResponse = null;
         TicketApiController::resetCalls();
@@ -40,7 +63,10 @@ class TicketCreationBodyFormatTest extends TestCase
 
         $this->giveKey(['can_create_tickets' => true]);
 
-        $this->plugin = new ApiEndpointsPlugin();
+        $this->previousErrorLog = (string)ini_get('error_log');
+        ini_set('error_log', '/dev/null');
+
+        $this->plugin = new FixedBodyPlugin();
     }
 
     protected function tearDown(): void
@@ -54,6 +80,21 @@ class TicketCreationBodyFormatTest extends TestCase
         TicketApiController::resetCalls();
         $_POST = [];
         unset($_SERVER['CONTENT_TYPE']);
+        Http::reset();
+        ini_set('error_log', $this->previousErrorLog);
+    }
+
+    /**
+     * Run the create route; an error response is sent through the Http mock,
+     * which throws where osTicket would exit
+     */
+    private function create(string $format): void
+    {
+        try {
+            $this->plugin->handleTicketCreation($format);
+        } catch (RuntimeException $e) {
+            // Http mock throws instead of exiting
+        }
     }
 
     /** @param array<string, bool> $permissions */
@@ -89,51 +130,42 @@ class TicketCreationBodyFormatTest extends TestCase
     public function xmlBodyIsParsedIntoTheCreatedTicket(): void
     {
         $_SERVER['CONTENT_TYPE'] = 'application/xml';
-        // What osTicket's XML parser would hand back for the request body.
-        TicketApiController::$mockRequestBody = [
-            'subject' => 'Ticket from XML body',
-            'name' => 'XML Caller',
-            'email' => 'xml@example.com',
-            'message' => 'Created through POST /tickets.xml',
-        ];
+        $this->plugin->body = '<?xml version="1.0"?><ticket>'
+            . '<subject>Ticket from XML body</subject><name>XML Caller</name>'
+            . '<email>xml@example.com</email><message>Created through POST /tickets.xml</message>'
+            . '</ticket>';
 
-        $this->plugin->handleTicketCreation('xml');
+        $this->create('xml');
 
         $ticket = $this->createdTicket();
         $this->assertSame('Ticket from XML body', $ticket->getSubject());
         $this->assertSame('XML Caller', $ticket->getName());
         $this->assertSame('xml@example.com', $ticket->getEmail());
         $this->assertSame(201, TicketApiController::$lastResponse['code']);
-        $this->assertSame(
-            [['format' => 'xml', 'validate' => false]],
-            TicketApiController::$getRequestCalls,
-            'the body must be parsed as XML, without core validation'
-        );
+        $this->assertSame(1, $this->plugin->reads, 'the body must be read once');
+        $this->assertSame([], TicketApiController::$getRequestCalls, 'core must not parse the body again');
     }
 
     #[Test]
     public function jsonBodyStillCreatesTheTicket(): void
     {
         $_SERVER['CONTENT_TYPE'] = 'application/json';
-        TicketApiController::$mockRequestBody = [
+        $this->plugin->body = json_encode([
             'subject' => 'Ticket from JSON body',
             'name' => 'JSON Caller',
             'email' => 'json@example.com',
             'message' => 'Created through POST /tickets.json',
-        ];
+        ]);
 
-        $this->plugin->handleTicketCreation('json');
+        $this->create('json');
 
         $ticket = $this->createdTicket();
         $this->assertSame('Ticket from JSON body', $ticket->getSubject());
         $this->assertSame('JSON Caller', $ticket->getName());
         $this->assertSame('json@example.com', $ticket->getEmail());
         $this->assertSame(201, TicketApiController::$lastResponse['code']);
-        $this->assertSame(
-            [['format' => 'json', 'validate' => false]],
-            TicketApiController::$getRequestCalls,
-            'the body must be parsed as JSON, without core validation'
-        );
+        $this->assertSame(1, $this->plugin->reads, 'the body must be read once');
+        $this->assertSame([], TicketApiController::$getRequestCalls, 'core must not parse the body again');
     }
 
     #[Test]
@@ -141,7 +173,7 @@ class TicketCreationBodyFormatTest extends TestCase
     {
         $_SERVER['CONTENT_TYPE'] = 'application/json';
         Dept::$mockData[3] = new Dept(['id' => 3, 'name' => 'Billing']);
-        TicketApiController::$mockRequestBody = [
+        $this->plugin->body = json_encode([
             'subject' => 'With plugin keys',
             'name' => 'Caller',
             'email' => 'caller@example.com',
@@ -151,9 +183,9 @@ class TicketCreationBodyFormatTest extends TestCase
             'note' => 'Internal',
             'noteTitle' => 'Title',
             'noteFormat' => 'text',
-        ];
+        ]);
 
-        $this->plugin->handleTicketCreation('json');
+        $this->create('json');
 
         $this->assertCount(1, TicketApiController::$validateCalls, 'core validation must run once');
         $call = TicketApiController::$validateCalls[0];
@@ -173,19 +205,62 @@ class TicketCreationBodyFormatTest extends TestCase
         // Core validation stores attachments; a request the plugin rejects
         // must not leave stored files behind.
         $_SERVER['CONTENT_TYPE'] = 'application/json';
-        TicketApiController::$mockRequestBody = [
+        $this->plugin->body = json_encode([
             'subject' => 'Unknown department',
             'name' => 'Caller',
             'email' => 'caller@example.com',
             'message' => 'Body',
             'departmentId' => 999,
-            'attachments' => [['name' => 'a.txt', 'type' => 'text/plain', 'data' => 'eA==', 'encoding' => 'base64']],
-        ];
+            'attachments' => [['a.txt' => 'data:text/plain;base64,eA==']],
+        ]);
 
-        $this->plugin->handleTicketCreation('json');
+        $this->create('json');
 
         $this->assertSame(400, Http::$lastResponse['code']);
+        $this->assertSame('{"error":true,"message":"Department not found"}', Http::$lastResponse['content']);
         $this->assertSame([], TicketApiController::$validateCalls);
+        $this->assertSame([], $this->createdTickets());
+    }
+
+    #[Test]
+    public function anInvalidXmlBodyIsAnsweredInXml(): void
+    {
+        $this->plugin->body = '<ticket><subject>never closed</ticket>';
+
+        $this->create('xml');
+
+        $this->assertSame(400, Http::$lastResponse['code']);
+        $this->assertSame('application/xml', Http::$lastResponse['contentType']);
+        $this->assertSame([], $this->createdTickets());
+    }
+
+    public static function nonScalarValues(): array
+    {
+        return [
+            'departmentId array' => ['departmentId', [1]],
+            'departmentId boolean' => ['departmentId', true],
+            'format array' => ['format', ['x']],
+            'parentTicketNumber object' => ['parentTicketNumber', ['a' => 'b']],
+        ];
+    }
+
+    /**
+     * A value of the wrong kind is a bad request, not a server error
+     */
+    #[Test]
+    #[DataProvider('nonScalarValues')]
+    public function aValueOfTheWrongKindIsABadRequest(string $name, mixed $value): void
+    {
+        $this->giveKey(['can_create_tickets' => true, 'can_manage_subtickets' => true]);
+        $_SERVER['CONTENT_TYPE'] = 'application/json';
+        $this->plugin->body = json_encode([
+            'subject' => 'S', 'name' => 'N', 'email' => 'a@b.de', 'message' => 'M', $name => $value,
+        ]);
+
+        $this->create('json');
+
+        $this->assertSame(400, Http::$lastResponse['code'] ?? null);
+        $this->assertStringContainsString("Invalid value for parameter '$name'", (string)Http::$lastResponse['content']);
         $this->assertSame([], $this->createdTickets());
     }
 
@@ -195,11 +270,11 @@ class TicketCreationBodyFormatTest extends TestCase
         // The core create('email') path must still be able to read
         // php://input, so the plugin must not parse the body first.
         $_SERVER['CONTENT_TYPE'] = 'message/rfc822';
-        TicketApiController::$mockRequestBody = ['subject' => 'must not be parsed by the plugin'];
+        $this->plugin->body = 'must not be parsed by the plugin';
 
-        $this->plugin->handleTicketCreation('email');
+        $this->create('email');
 
-        $this->assertSame([], TicketApiController::$getRequestCalls, 'the plugin read the email body');
+        $this->assertSame(0, $this->plugin->reads, 'the plugin read the email body');
         $this->assertSame([], TicketApiController::$validateCalls);
         $this->assertSame(['email'], TicketApiController::$createCalls, 'core create() did not get the email');
     }
@@ -226,14 +301,14 @@ class TicketCreationBodyFormatTest extends TestCase
             'email' => 'form@example.com',
             'message' => 'Created through a form post',
         ];
-        TicketApiController::$mockRequestBody = ['subject' => 'must not be parsed'];
+        $this->plugin->body = '{"subject":"must not be parsed"}';
 
-        $this->plugin->handleTicketCreation('json');
+        $this->create('json');
 
         $ticket = $this->createdTicket();
         $this->assertSame('Ticket from form body', $ticket->getSubject());
         $this->assertSame(201, TicketApiController::$lastResponse['code']);
-        $this->assertSame([], TicketApiController::$getRequestCalls);
+        $this->assertSame(0, $this->plugin->reads);
         $this->assertSame([], TicketApiController::$validateCalls);
     }
 
@@ -245,16 +320,13 @@ class TicketCreationBodyFormatTest extends TestCase
         Dept::$mockData[3] = new Dept(['id' => 3, 'name' => 'Billing']);
         Ticket::$mockData[20] = new Ticket(['id' => 20, 'number' => '100020', 'dept_id' => 1]);
         $_SERVER['CONTENT_TYPE'] = 'application/xml';
-        TicketApiController::$mockRequestBody = [
-            'subject' => 'XML subticket',
-            'name' => 'XML Caller',
-            'email' => 'xml@example.com',
-            'message' => 'Body',
-            'departmentId' => '3',
-            'parentTicketNumber' => '100020',
-        ];
+        $this->plugin->body = '<?xml version="1.0"?><ticket>'
+            . '<subject>XML subticket</subject><name>XML Caller</name>'
+            . '<email>xml@example.com</email><message>Body</message>'
+            . '<departmentId>3</departmentId><parentTicketNumber>100020</parentTicketNumber>'
+            . '</ticket>';
 
-        $this->plugin->handleTicketCreation('xml');
+        $this->create('xml');
 
         $ticket = $this->createdTicket([20]);
         $this->assertSame(3, $ticket->getDeptId());

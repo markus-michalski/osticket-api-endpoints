@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints\Enums;
+
 enum SortField: string
 {
     case Created = 'created';

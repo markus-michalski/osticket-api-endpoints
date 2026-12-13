@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Services\AttachmentService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;

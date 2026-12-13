@@ -19,6 +19,30 @@ if (!class_exists('Plugin')) {
     }
 }
 
+// osTicket's form fields, as far as the plugin's settings form uses them:
+// the options passed to the constructor, and getConfiguration()
+if (!class_exists('FormField')) {
+    class FormField {
+        public array $options;
+
+        public function __construct($options = array()) {
+            $this->options = $options;
+        }
+
+        public function get($name) {
+            return $this->options[$name] ?? null;
+        }
+
+        public function getConfiguration() {
+            return $this->options['configuration'] ?? array();
+        }
+    }
+    class BooleanField extends FormField {}
+    class TextboxField extends FormField {}
+    class SectionBreakField extends FormField {}
+    class FreeTextField extends FormField {}
+}
+
 if (!class_exists('PluginConfig')) {
     class PluginConfig {
         private $data = [];
@@ -211,14 +235,56 @@ if (!class_exists('Ticket')) {
         private $customData;
         public $ht = [];
 
+        /** Columns changed through __set since the last save(), as in the ORM */
+        public array $dirty = [];
+        /** @var list<list<string>> The dirty columns of every save() */
+        public array $saves = [];
+        /** Error setStatus() reports instead of changing the status, as core does */
+        public ?string $refuseStatus = null;
+        /** What isCloseable() answers: true, or core's warning; a Closure gets the ticket */
+        public $closeable = true;
+        /** Throwable postNote() throws */
+        public ?Throwable $noteFailure = null;
+        /** Error postNote() reports instead of posting, as core does */
+        public ?string $noteRefusal = null;
+        /** Whether save() fails (a database error) */
+        public bool $failSave = false;
+        /**
+         * The agent osTicket assigns when a ticket is reopened, saved in a
+         * step of its own as core's setStatus() does; false: none
+         */
+        public $reopenAssigns = false;
+        /** $_POST as postNote() saw it */
+        public ?array $postDuringNote = null;
+
+        /** ORM column names and the stub property that holds them */
+        private const COLUMNS = [
+            'dept_id' => 'deptId',
+            'topic_id' => 'topicId',
+            'sla_id' => 'slaId',
+            'staff_id' => 'staffId',
+            'ticket_pid' => 'pid',
+            'duedate' => 'duedate',
+        ];
+
         /**
          * Magic setter to emulate VerySimpleModel ORM behavior
-         * Allows setting private properties like $ticket->duedate = $value
+         * Allows setting private properties like $ticket->duedate = $value;
+         * a column changed this way is dirty until the next save(), as in
+         * the ORM (writing to $ht directly marks nothing)
          */
         public function __set($name, $value) {
-            if (property_exists($this, $name)) {
-                $this->$name = $value;
+            $property = self::COLUMNS[$name] ?? $name;
+            if (property_exists($this, $property)) {
+                if (isset(self::COLUMNS[$name]) && $this->$property != $value) {
+                    $this->dirty[$name] = true;
+                }
+                $this->$property = $value;
             }
+        }
+
+        public function isCloseable() {
+            return $this->closeable instanceof Closure ? ($this->closeable)($this) : $this->closeable;
         }
 
         /**
@@ -336,7 +402,8 @@ if (!class_exists('Ticket')) {
         }
 
         public function setPid($pid) {
-            $this->pid = $pid;
+            // Core sets ticket_pid without saving
+            $this->__set('ticket_pid', $pid);
             return true;
         }
 
@@ -349,8 +416,18 @@ if (!class_exists('Ticket')) {
             return [];
         }
 
-        public function setStatus($statusId) {
+        public function setStatus($statusId, $comments = '', &$errors = []) {
+            if ($this->refuseStatus !== null) {
+                $errors['err'] = $this->refuseStatus;
+                return false;
+            }
+            if ($this->reopenAssigns !== false) {
+                $this->__set('staff_id', $this->reopenAssigns);
+                $this->save();
+            }
+            // Core saves the ticket with the new status
             $this->statusId = $statusId;
+            $this->save();
             return true;
         }
 
@@ -370,6 +447,11 @@ if (!class_exists('Ticket')) {
         }
 
         public function save() {
+            if ($this->failSave) {
+                return false;
+            }
+            $this->saves[] = array_keys($this->dirty);
+            $this->dirty = [];
             // Sync ht array changes to properties (for ExtendedTicketApiController updates)
             if (isset($this->ht['topic_id'])) {
                 $this->topicId = $this->ht['topic_id'];
@@ -426,14 +508,28 @@ if (!class_exists('Ticket')) {
         public $noteWasPosted = false;
         public $lastNoteContent = null;
         public $lastNoteTitle = null;
+        public $lastNoteAttachments = null;
 
         public function postNote($vars, &$errors, $poster = false, $alert = true) {
+            $this->postDuringNote = $_POST;
+            if ($this->noteFailure !== null) {
+                throw $this->noteFailure;
+            }
+            if ($this->noteRefusal !== null) {
+                $errors['note'] = $this->noteRefusal;
+                return false;
+            }
             $this->noteWasPosted = true;
             $this->lastNoteContent = $vars['note'] ?? null;
             $this->lastNoteTitle = $vars['title'] ?? 'API Update';
+            $this->lastNoteAttachments = $vars['attachments'] ?? null;
             return true; // Success
         }
     }
+}
+
+if (!class_exists('EmailParseError')) {
+    class EmailParseError extends Exception {}
 }
 
 if (!class_exists('API')) {
@@ -470,7 +566,7 @@ if (!class_exists('API')) {
         public function getId() { return $this->id; }
         public function getKey() { return $this->key; }
         public function canCreateTickets() {
-            return $this->permissions['can_create_tickets'] ?? false;
+            return (bool)$this->ht['can_create_tickets'];
         }
     }
 }
@@ -533,6 +629,8 @@ if (!class_exists('Priority')) {
 if (!class_exists('DynamicFormEntry')) {
     class DynamicFormEntry {
         public static array $withoutPriority = [];
+        /** Whether save() fails (a database error) */
+        public static bool $failSave = false;
         private $ticket;
         private $pendingPriorityId = null;
 
@@ -563,6 +661,9 @@ if (!class_exists('DynamicFormEntry')) {
         }
 
         public function save() {
+            if (self::$failSave) {
+                return false;
+            }
             if ($this->pendingPriorityId !== null) {
                 $this->ticket->setPriorityId($this->pendingPriorityId);
             }
@@ -871,6 +972,9 @@ if (!class_exists('SubticketPlugin')) {
          */
         public static $callLog = [];
 
+        /** Throwable getParent() throws, as a plugin that fails does */
+        public static ?Throwable $getParentFailure = null;
+
         /**
          * Constructor - throws exception if plugin is disabled
          */
@@ -885,6 +989,7 @@ if (!class_exists('SubticketPlugin')) {
          */
         public static function resetCallLog() {
             self::$callLog = [];
+            self::$getParentFailure = null;
         }
 
         /**
@@ -894,6 +999,9 @@ if (!class_exists('SubticketPlugin')) {
          * @return array|null Parent ticket data or null
          */
         public function getParent($childId) {
+            if (self::$getParentFailure !== null) {
+                throw self::$getParentFailure;
+            }
             // Get child ticket
             $childTicket = Ticket::lookup($childId);
             if (!$childTicket || !$childTicket->getPid()) {
@@ -1038,6 +1146,76 @@ if (!class_exists('Http')) {
     }
 }
 
+// osTicket's request body parsers (include/class.api.php, v1.18.5), reduced
+// to what the plugin relies on
+if (!class_exists('ApiJsonDataParser')) {
+    class ApiJsonDataParser {
+        /**
+         * Core's fixup: attachments [{"name": "data:type;base64,..."}] become
+         * [['data' => decoded, 'type' => ..., 'name' => ...]]. Like core it
+         * calls reset() on every entry, which throws a TypeError for an entry
+         * that is no array. The "message" conversion to a thread entry body
+         * is left out.
+         */
+        static function fixup($current) {
+            if (!is_array($current)) {
+                return $current;
+            }
+            foreach ($current as $key => &$value) {
+                if ($key == 'alert' || $key == 'autorespond') {
+                    $value = (bool)$value;
+                } elseif ($key == 'attachments') {
+                    foreach ($value as &$info) {
+                        $data = reset($info);
+                        preg_match('#^data:([^;,]*)(;base64)?,(.*)$#s', (string)$data, $m);
+                        $info = [
+                            'data' => !empty($m[2]) ? base64_decode($m[3]) : ($m[3] ?? $data),
+                            'type' => ($m[1] ?? '') ?: 'text/plain',
+                            'name' => key($info),
+                        ];
+                    }
+                    unset($info);
+                }
+            }
+            unset($value);
+
+            return $current;
+        }
+    }
+}
+if (!class_exists('ApiXmlDataParser')) {
+    class ApiXmlDataParser {
+        private string $error = '';
+
+        /**
+         * Parses a document as osTicket does: [root name => children], with
+         * a <ticket> root unwrapped by the fixup; false with lastError() set
+         * for invalid XML
+         */
+        function parse($stream) {
+            $previous = libxml_use_internal_errors(true);
+            $xml = simplexml_load_string((string)stream_get_contents($stream));
+            if ($xml === false) {
+                $e = libxml_get_last_error();
+                $this->error = sprintf('XML error: %s at line %d:%d',
+                    trim($e ? $e->message : 'unknown'), $e ? $e->line : 0, $e ? $e->column : 0);
+                libxml_clear_errors();
+                libxml_use_internal_errors($previous);
+                return false;
+            }
+            libxml_use_internal_errors($previous);
+
+            $content = [$xml->getName() => json_decode(json_encode($xml), true)];
+
+            return isset($content['ticket']) ? $content['ticket'] : $content;
+        }
+
+        function lastError() {
+            return $this->error;
+        }
+    }
+}
+
 // Minimal DB layer: records every statement; a test can answer queries via TestDb::$handler
 if (!class_exists('TestDb')) {
     class TestDbResult {
@@ -1104,5 +1282,5 @@ require_once __DIR__ . '/fixtures/SubticketTestDataFactory.php';
 require_once __DIR__ . '/fixtures/OsTicketDispatcher.php';
 
 // Load controller classes
-require_once __DIR__ . '/../controllers/ExtendedTicketApiController.php';
-require_once __DIR__ . '/../controllers/SubticketApiController.php';
+require_once __DIR__ . '/../lib/Controllers/ExtendedTicketApiController.php';
+require_once __DIR__ . '/../lib/Controllers/SubticketApiController.php';

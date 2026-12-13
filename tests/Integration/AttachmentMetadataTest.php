@@ -1,5 +1,6 @@
 <?php
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use PHPUnit\Framework\TestCase;
 
 /**

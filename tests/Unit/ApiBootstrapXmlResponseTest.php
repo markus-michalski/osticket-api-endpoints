@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Http\ApiBootstrap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../lib/XmlHelper.php';
-require_once __DIR__ . '/../../lib/ApiBootstrap.php';
+require_once __DIR__ . '/../../lib/Http/ApiBootstrap.php';
 
 /**
  * Tests for the XML branch of ApiBootstrap::sendSuccessResponse().
@@ -18,14 +19,20 @@ require_once __DIR__ . '/../../lib/ApiBootstrap.php';
 #[CoversClass(ApiBootstrap::class)]
 class ApiBootstrapXmlResponseTest extends TestCase
 {
+    private string $previousErrorLog = '';
+
     protected function setUp(): void
     {
+        // The failures these tests provoke are logged, which is not test output
+        $this->previousErrorLog = (string)ini_get('error_log');
+        ini_set('error_log', '/dev/null');
         Http::reset();
         Http::$throwOnResponse = true;
     }
 
     protected function tearDown(): void
     {
+        ini_set('error_log', $this->previousErrorLog);
         Http::reset();
     }
 
@@ -74,9 +81,11 @@ class ApiBootstrapXmlResponseTest extends TestCase
 
         $this->assertNotNull(Http::$lastResponse);
         $this->assertSame(500, Http::$lastResponse['code']);
-        $this->assertSame('application/json', Http::$lastResponse['contentType']);
+        // The error of an XML request is answered in XML as well
+        $this->assertSame('application/xml', Http::$lastResponse['contentType']);
 
-        $decoded = json_decode(Http::$lastResponse['content'], true);
-        $this->assertTrue($decoded['error']);
+        $parsed = new SimpleXMLElement(Http::$lastResponse['content']);
+        $this->assertSame('true', (string)$parsed->error);
+        $this->assertSame('Internal server error', (string)$parsed->message);
     }
 }

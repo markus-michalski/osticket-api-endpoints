@@ -53,23 +53,66 @@ class TicketApiController {
      */
     public static array $createCalls = [];
 
+    /**
+     * Arguments of every onError() call: [code, error, title, logOnly].
+     *
+     * @var list<array{0: int, 1: string, 2: ?string, 3: bool}>
+     */
+    public static array $onErrorCalls = [];
+
+    /**
+     * Entries core's logError() was asked to write
+     *
+     * @var list<array{0: string, 1: string, 2: bool}>
+     */
+    public static array $logErrorCalls = [];
+
+    /**
+     * What createTicket() reports through exerr() instead of creating a
+     * ticket, as core does for a failed validation: [status, message]
+     *
+     * @var array{0: int, 1: string}|null
+     */
+    public static ?array $createFailure = null;
+
     public static function resetCalls(): void {
         self::$getRequestCalls = [];
         self::$validateCalls = [];
         self::$createCalls = [];
+        self::$onErrorCalls = [];
+        self::$logErrorCalls = [];
+        self::$createFailure = null;
     }
 
+    /**
+     * Like core: a missing key is reported through exerr(401), which does
+     * not return
+     */
     public function requireApiKey() {
-        // Return mock API key
         if (isset(API::$mockData['test-key'])) {
             return API::$mockData['test-key'];
         }
-        return null;
+        return $this->exerr(401, 'Valid API key required');
     }
 
+    /**
+     * Core's exerr() logs, answers in plain text and exits; the mock throws
+     * where core would exit.
+     */
     public function exerr($code, $message) {
         $this->lastError = ['code' => $code, 'message' => $message];
         throw new Exception($message, $code);
+    }
+
+    /**
+     * Core logs the error to the osTicket system log, then (unless
+     * $logOnly) answers and exits
+     */
+    final public function onError($code, $error, $title = null, $logOnly = false) {
+        self::$onErrorCalls[] = [$code, $error, $title, $logOnly];
+        if (!$logOnly) {
+            throw new Exception((string)$error, $code);
+        }
     }
 
     public function getRequest($format, $validate = true) {
@@ -100,6 +143,16 @@ class TicketApiController {
     public function create($format) {
         self::$createCalls[] = $format;
 
+        // Core reads a mail through a try block that turns every error of
+        // reading it into an EmailParseError
+        if (!strcasecmp($format, 'email') && self::$createFailure !== null) {
+            try {
+                return $this->exerr(...self::$createFailure);
+            } catch (Exception $e) {
+                throw new EmailParseError($e->getMessage());
+            }
+        }
+
         // Parse data from $_POST
         $data = $_POST;
 
@@ -109,7 +162,15 @@ class TicketApiController {
         return $ticket;
     }
 
+    protected function logError($subj, $msg, $fatal = false) {
+        self::$logErrorCalls[] = [$subj, $msg, $fatal];
+    }
+
     public function createTicket($data, $source = 'API') {
+        if (self::$createFailure !== null) {
+            return $this->exerr(...self::$createFailure);
+        }
+
         // Simulate parent::createTicket() behavior
         // This is called by extended controller's create()
 

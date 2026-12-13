@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -51,9 +52,13 @@ PHP);
     #[PreserveGlobalState(false)]
     public function installedButInactivePluginIsNotUsed(): void
     {
-        $key = (new ExtendedTicketApiController())->requireApiKey();
-
-        $this->assertNull($key);
+        // Core's own check rejects the request without a key
+        try {
+            (new ExtendedTicketApiController())->requireApiKey();
+            $this->fail('the request without a key was accepted');
+        } catch (\ApiEndpoints\Exceptions\UnauthorizedException $e) {
+            $this->assertSame(401, $e->getStatus());
+        }
         $this->assertFalse(
             class_exists('WildcardApiController', false) && WildcardApiController::$calls > 0,
             'Wildcard validation was used although the plugin is inactive'
@@ -82,9 +87,9 @@ PHP);
         eval('class ApiKeyWildcardPlugin { function getActiveInstances() { return new ArrayObject([]); } }');
         PluginManager::$extraActive = [new ApiKeyWildcardPlugin()];
 
-        $key = (new ExtendedTicketApiController())->requireApiKey();
+        $this->expectException(\ApiEndpoints\Exceptions\UnauthorizedException::class);
 
-        $this->assertNull($key);
+        (new ExtendedTicketApiController())->requireApiKey();
     }
 
     #[Test]

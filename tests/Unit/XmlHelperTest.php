@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\XmlHelper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -18,6 +19,8 @@ require_once __DIR__ . '/../../lib/XmlHelper.php';
 #[CoversClass(XmlHelper::class)]
 class XmlHelperTest extends TestCase
 {
+    private string $previousErrorLog = '';
+
     #[Test]
     public function producesWellFormedXmlForSimpleData(): void
     {
@@ -177,6 +180,18 @@ class XmlHelperTest extends TestCase
         $parsed = new SimpleXMLElement($xml);
         $this->assertSame("Caf\u{FFFD}", (string)$parsed->by_department->item['name']);
         $this->assertSame('7', (string)$parsed->by_department->item);
+    }
+
+    protected function setUp(): void
+    {
+        // The failing conversions below are logged, which is not test output
+        $this->previousErrorLog = (string)ini_get('error_log');
+        ini_set('error_log', '/dev/null');
+    }
+
+    protected function tearDown(): void
+    {
+        ini_set('error_log', $this->previousErrorLog);
     }
 
     #[Test]

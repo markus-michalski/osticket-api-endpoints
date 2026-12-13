@@ -8,7 +8,14 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints\Services;
+
 require_once __DIR__ . '/../Enums/Permission.php';
+require_once __DIR__ . '/../Exceptions.php';
+
+use ApiEndpoints\Enums\Permission;
+use ApiEndpoints\Exceptions\ForbiddenException;
+use API;
 
 class PermissionChecker
 {
@@ -43,7 +50,7 @@ class PermissionChecker
      * @param API $apiKey The API key object
      * @param Permission $permission The required permission
      * @param string $context Additional context for error message
-     * @throws Exception If permission not granted (401)
+     * @throws ForbiddenException If permission not granted (the key itself is valid)
      */
     public function require(API $apiKey, Permission $permission, string $context = ''): void
     {
@@ -52,63 +59,8 @@ class PermissionChecker
                 ? $permission->unauthorizedMessage($context)
                 : $permission->unauthorizedMessage();
 
-            throw new Exception($message, 401);
+            throw new ForbiddenException($message);
         }
-    }
-
-    /**
-     * Check if API key has any of the given permissions
-     *
-     * @param API $apiKey The API key object
-     * @param Permission ...$permissions Permissions to check (OR logic)
-     * @return bool True if at least one permission granted
-     */
-    public function hasAny(API $apiKey, Permission ...$permissions): bool
-    {
-        foreach ($permissions as $permission) {
-            if ($this->has($apiKey, $permission)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Check if API key has all of the given permissions
-     *
-     * @param API $apiKey The API key object
-     * @param Permission ...$permissions Permissions to check (AND logic)
-     * @return bool True if all permissions granted
-     */
-    public function hasAll(API $apiKey, Permission ...$permissions): bool
-    {
-        foreach ($permissions as $permission) {
-            if (!$this->has($apiKey, $permission)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Get list of granted permissions for an API key
-     *
-     * @param API $apiKey The API key object
-     * @return array<Permission> List of granted permissions
-     */
-    public function getGrantedPermissions(API $apiKey): array
-    {
-        $granted = [];
-
-        foreach (Permission::cases() as $permission) {
-            if ($this->has($apiKey, $permission)) {
-                $granted[] = $permission;
-            }
-        }
-
-        return $granted;
     }
 
     /**

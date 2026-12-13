@@ -8,6 +8,16 @@
 
 declare(strict_types=1);
 
+namespace ApiEndpoints\Services;
+
+require_once __DIR__ . '/../Exceptions.php';
+
+use ApiEndpoints\Exceptions\ForbiddenException;
+use ApiEndpoints\Exceptions\NotFoundException;
+use ApiEndpoints\Exceptions\ValidationException;
+use AttachmentFile;
+use RuntimeException;
+
 class AttachmentService
 {
     /**
@@ -18,31 +28,31 @@ class AttachmentService
      *
      * @param int $fileId The file ID from ost_file table
      * @return array {file_id, filename, mime_type, size, content (base64)}
-     * @throws Exception 400 if file ID invalid
-     * @throws Exception 403 if file not linked to a ticket attachment
-     * @throws Exception 404 if file not found
-     * @throws Exception 500 if file content cannot be read
+     * @throws ValidationException 400 if file ID invalid
+     * @throws ForbiddenException 403 if file not linked to a ticket attachment
+     * @throws NotFoundException 404 if file not found
+     * @throws RuntimeException if file content cannot be read (answered as 500)
      */
     public function downloadAttachment(int $fileId): array
     {
         if ($fileId < 1) {
-            throw new Exception('Invalid file ID', 400);
+            throw new ValidationException('Invalid file ID');
         }
 
         if (!$this->isTicketAttachment($fileId)) {
-            throw new Exception('Attachment not accessible', 403);
+            throw new ForbiddenException('Attachment not accessible');
         }
 
         // Load file object
         $file = AttachmentFile::lookup($fileId);
         if (!$file) {
-            throw new Exception('File not found', 404);
+            throw new NotFoundException('File not found');
         }
 
         // Read file content (safe for files up to ~10 MB)
         $content = $file->getData();
         if ($content === false || $content === null) {
-            throw new Exception('Failed to read file content', 500);
+            throw new RuntimeException('Failed to read file content');
         }
 
         return [

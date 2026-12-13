@@ -1,5 +1,6 @@
 <?php
 
+use ApiEndpoints\Controllers\SubticketApiController;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -44,6 +45,7 @@ class GetParentTicketTest extends TestCase {
         Ticket::$mockDataByNumber = [];
         TicketStatus::$mockData = [];
         SubticketPlugin::$mockEnabled = true;
+        SubticketPlugin::$getParentFailure = null;
     }
 
     protected function tearDown(): void {
@@ -55,6 +57,25 @@ class GetParentTicketTest extends TestCase {
         Ticket::$mockDataByNumber = [];
         TicketStatus::$mockData = [];
         SubticketPlugin::$mockEnabled = true;
+        SubticketPlugin::$getParentFailure = null;
+    }
+
+    /**
+     * A subticket plugin that fails while looking up the parent counts as
+     * "no parent"; the exception must be caught inside the namespace of the
+     * controller (a missing `use Exception;` would let it escape as a 500)
+     */
+    public function testAFailingPluginLookupCountsAsNoParent(): void {
+        Ticket::$mockData[200] = new Ticket(['id' => 200, 'number' => 'ABC200', 'subject' => 'Child', 'status_id' => 1, 'pid' => 100]);
+        $apiKey = $this->createApiKeyWithPermission();
+        $this->registerSubticketPlugin();
+        SubticketPlugin::$getParentFailure = new RuntimeException('plugin table missing');
+
+        $controller = $this->createSubticketController();
+        $controller->setTestApiKey($apiKey);
+        $result = $controller->getParent('ABC200');
+
+        $this->assertSame(['parent' => null], $result);
     }
 
     /**
@@ -328,7 +349,7 @@ class GetParentTicketTest extends TestCase {
     }
 
     /**
-     * ERROR CASE: Returns 501 when plugin not available
+     * ERROR CASE: Returns 500 when plugin not available
      *
      * Test Case:
      * - Ticket exists
@@ -336,12 +357,12 @@ class GetParentTicketTest extends TestCase {
      * - Subticket plugin is NOT available/installed
      *
      * Expected:
-     * - Throws Exception with code 501 (Not Implemented)
+     * - Throws UnavailableException (500)
      * - Error message: "Subticket plugin not available"
      *
      * Implementation Method: SubticketApiController->getParent(int $childId): array
      */
-    public function testReturns501WhenPluginNotAvailable(): void {
+    public function testReturns500WhenPluginNotAvailable(): void {
         // Arrange: Create ticket
         $ticket = new Ticket([
             'id' => 200,
@@ -360,7 +381,7 @@ class GetParentTicketTest extends TestCase {
 
         // Expect Exception
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Act: Try to get parent without plugin
@@ -512,7 +533,7 @@ class GetParentTicketTest extends TestCase {
      */
     private function createSubticketController() {
         // This will fail in RED phase if method doesn't exist yet
-        require_once __DIR__ . '/../../controllers/SubticketApiController.php';
+        require_once __DIR__ . '/../../lib/Controllers/SubticketApiController.php';
         return new SubticketApiController();
     }
 }

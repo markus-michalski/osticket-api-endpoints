@@ -1,9 +1,10 @@
 <?php
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use PHPUnit\Framework\TestCase;
 
 // Load the controller
-require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
+require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
 
 /**
  * Integration Tests for GET /api/tickets/search.json endpoint
@@ -17,7 +18,7 @@ require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
  * - Pagination (limit, offset)
  * - Sorting (created, updated, number)
  * - Permissions (can_read_tickets OR canCreateTickets)
- * - Error handling (401, invalid parameters)
+ * - Error handling (403, invalid parameters)
  * - Response structure (WITHOUT thread entries for performance)
  */
 class SearchTicketEndpointTest extends TestCase {
@@ -741,9 +742,9 @@ class SearchTicketEndpointTest extends TestCase {
     // ====================================================================
 
     /**
-     * Test: 401 error when API key lacks READ permission
+     * Test: 403 error when API key lacks READ permission
      */
-    public function testReturns401WhenApiKeyLacksReadPermission(): void {
+    public function testReturns403WhenApiKeyLacksReadPermission(): void {
         $this->setupDepartments();
         $this->setupStatuses();
         $this->setupPriorities();
@@ -763,11 +764,11 @@ class SearchTicketEndpointTest extends TestCase {
         ]);
         API::$mockData['test-key'] = $apiKey;
 
-        // Execute & Assert: Expect 401 exception
+        // Execute & Assert: Expect 403 exception
         $controller = new ExtendedTicketApiController();
 
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(401);
+        $this->expectExceptionCode(403);
         $this->expectExceptionMessage('API key not authorized to search tickets');
 
         $controller->searchTickets([]);

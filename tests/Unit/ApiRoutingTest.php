@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\ApiEndpointHandlers;
+use ApiEndpoints\ApiEndpointRoutes;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -56,6 +58,21 @@ class RoutingTestPlugin extends ApiEndpointsPlugin
  * core's matching rules: one HTTP method per route, positional arguments,
  * missing optional trailing groups.
  */
+/**
+ * A plugin whose route setup fails
+ */
+class FailingRoutesPlugin extends ApiEndpointsPlugin
+{
+    public function __construct()
+    {
+    }
+
+    protected function createEndpointHandlers(): object
+    {
+        throw new RuntimeException('route setup failed');
+    }
+}
+
 #[CoversClass(ApiEndpointsPlugin::class)]
 #[CoversClass(ApiEndpointRoutes::class)]
 #[CoversClass(ApiEndpointHandlers::class)]
@@ -161,7 +178,38 @@ class ApiRoutingTest extends TestCase
     {
         $this->resolve($method, $path);
 
-        $this->assertSame([['methodNotAllowed', [$allowed]]], $this->plugin->handlers->calls);
+        $this->assertSame([['methodNotAllowed', [$allowed, $this->formatOf($path)]]], $this->plugin->handlers->calls);
+    }
+
+    /** The response format a 405 is answered in: the URL extension, JSON without one */
+    private function formatOf(string $path): string
+    {
+        return preg_match('/\.(json|xml)$/', $path, $m) ? $m[1] : 'json';
+    }
+
+    /**
+     * The api signal runs for every API request, osTicket's own endpoints
+     * included; a failure of the plugin must not break them
+     */
+    #[Test]
+    public function aFailingRouteSetupLeavesOsTicketsRoutesWorking(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $dispatcher = $this->coreDispatcher();
+        $log = tempnam(sys_get_temp_dir(), 'log');
+        $previousLog = (string)ini_get('error_log');
+        ini_set('error_log', $log);
+        try {
+            (new FailingRoutesPlugin())->onApiRequest($dispatcher);
+        } finally {
+            ini_set('error_log', $previousLog);
+        }
+
+        $dispatcher->resolve('/tickets.json');
+
+        $this->assertSame(['create:json'], $this->coreCalls);
+        $this->assertStringContainsString('route setup failed', (string)file_get_contents($log));
+        unlink($log);
     }
 
     #[Test]
@@ -169,7 +217,7 @@ class ApiRoutingTest extends TestCase
     {
         $this->resolve('DELETE', '/tickets/stats.json');
 
-        $this->assertSame([['methodNotAllowed', [['GET']]]], $this->plugin->handlers->calls);
+        $this->assertSame([['methodNotAllowed', [['GET'], 'json']]], $this->plugin->handlers->calls);
     }
 
     #[Test]

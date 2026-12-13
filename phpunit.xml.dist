@@ -21,6 +21,8 @@
         <include>
             <directory suffix=".php">controllers</directory>
             <directory suffix=".php">lib</directory>
+            <file>class.ApiEndpointsPlugin.php</file>
+            <file>config.php</file>
         </include>
         <exclude>
             <directory suffix=".php">lib/Enums</directory>

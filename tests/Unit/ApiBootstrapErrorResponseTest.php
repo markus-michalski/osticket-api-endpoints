@@ -2,23 +2,30 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Http\ApiBootstrap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../../lib/ApiBootstrap.php';
+require_once __DIR__ . '/../../lib/Http/ApiBootstrap.php';
 
 #[CoversClass(ApiBootstrap::class)]
 class ApiBootstrapErrorResponseTest extends TestCase
 {
+    private string $previousErrorLog = '';
+
     protected function setUp(): void
     {
+        // The failures these tests provoke are logged, which is not test output
+        $this->previousErrorLog = (string)ini_get('error_log');
+        ini_set('error_log', '/dev/null');
         Http::reset();
         Http::$throwOnResponse = true;
     }
 
     protected function tearDown(): void
     {
+        ini_set('error_log', $this->previousErrorLog);
         Http::reset();
     }
 
@@ -106,7 +113,7 @@ class ApiBootstrapErrorResponseTest extends TestCase
     public function handleExceptionSendsJsonResponse(): void
     {
         $bootstrap = new ApiBootstrap();
-        $exception = new Exception('Failed to post note', 400);
+        $exception = new \ApiEndpoints\Exceptions\ValidationException('Failed to post note');
 
         try {
             $bootstrap->handleException($exception);
@@ -122,7 +129,7 @@ class ApiBootstrapErrorResponseTest extends TestCase
     }
 
     #[Test]
-    public function handleExceptionNormalizesInvalidStatusCode(): void
+    public function handleExceptionAnswersAnUntypedExceptionAsInternalError(): void
     {
         $bootstrap = new ApiBootstrap();
         $exception = new Exception('Something broke', 0);
@@ -132,6 +139,6 @@ class ApiBootstrapErrorResponseTest extends TestCase
         } catch (RuntimeException) {
         }
 
-        $this->assertSame(400, Http::$lastResponse['code']);
+        $this->assertSame(500, Http::$lastResponse['code']);
     }
 }

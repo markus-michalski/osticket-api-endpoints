@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Enums\Permission;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -137,6 +138,91 @@ class PermissionSaveTest extends TestCase
         $this->save();
 
         $this->assertSame([], TestDb::updates());
+    }
+
+    #[Test]
+    public function everyPermissionIsSavedFromItsOwnCheckbox(): void
+    {
+        $_POST = [
+            ApiEndpointsConfig::PERMISSIONS_FORM_MARKER => '1',
+            'api_key_permissions_shown' => ['7'],
+        ];
+        foreach (Permission::cases() as $permission) {
+            $_POST['api_key_' . $permission->formKey() . '_permissions'] = [7 => '1'];
+        }
+
+        $this->save();
+
+        $updates = TestDb::updates();
+        $this->assertCount(1, $updates);
+        foreach (Permission::cases() as $permission) {
+            $this->assertStringContainsString('`' . $permission->value . '` = 1', $updates[0]);
+        }
+    }
+
+    #[Test]
+    public function missingPluginColumnsAreNeitherSavedNorShown(): void
+    {
+        TestDb::$handler = function (string $sql) {
+            if (str_starts_with($sql, 'SHOW COLUMNS')) {
+                return [];
+            }
+            if (str_starts_with($sql, 'SELECT id, ipaddr')) {
+                $this->assertStringNotContainsString('can_update_tickets', $sql);
+                return [[
+                    'id' => 1, 'ipaddr' => '127.0.0.1', 'apikey' => 'ABCDEF0123456789',
+                    'isactive' => 1, 'can_create_tickets' => 1,
+                    'created' => '2026-01-01 00:00:00', 'updated' => '2026-01-01 00:00:00',
+                ]];
+            }
+            return true;
+        };
+        $_POST = [
+            ApiEndpointsConfig::PERMISSIONS_FORM_MARKER => '1',
+            'api_key_permissions_shown' => ['1'],
+            'api_key_update_permissions' => [1 => '1'],
+        ];
+
+        $this->save();
+        $html = ApiEndpointsConfig::renderApiKeyPermissionsTable();
+
+        $this->assertSame(['UPDATE ost_api_key SET `can_create_tickets` = 0 WHERE `id` = 1'], TestDb::updates());
+        $this->assertStringContainsString('name="api_key_create_permissions[1]"', $html);
+        $this->assertStringNotContainsString('api_key_update_permissions', $html);
+    }
+
+    #[Test]
+    public function permissionTableShowsLabelAndEndpointOfEveryPermission(): void
+    {
+        TestDb::$handler = function (string $sql) {
+            if (str_starts_with($sql, 'SHOW COLUMNS')) {
+                return [['Field' => 'x']];
+            }
+            if (str_starts_with($sql, 'SELECT id, ipaddr')) {
+                return [[
+                    'id' => 1, 'ipaddr' => '127.0.0.1', 'apikey' => 'ABCDEF0123456789',
+                    'isactive' => 1, 'can_create_tickets' => 0, 'can_update_tickets' => 0,
+                    'can_read_tickets' => 0, 'can_search_tickets' => 0, 'can_delete_tickets' => 0,
+                    'can_read_stats' => 1, 'can_manage_subtickets' => 0,
+                    'created' => '2026-01-01 00:00:00', 'updated' => '2026-01-01 00:00:00',
+                ]];
+            }
+            return true;
+        };
+
+        $html = ApiEndpointsConfig::renderApiKeyPermissionsTable();
+
+        foreach (Permission::cases() as $permission) {
+            $name = 'api_key_' . $permission->formKey() . '_permissions[1]';
+            $this->assertStringContainsString('name="' . $name . '"', $html);
+            $this->assertStringContainsString('<strong>' . $permission->label() . '</strong>', $html);
+            $this->assertStringContainsString(
+                '<span class="permission-endpoint">' . $permission->endpoint() . '</span>',
+                $html
+            );
+        }
+        $this->assertMatchesRegularExpression('/name="api_key_stats_permissions\[1\]"[^>]*checked/', $html);
+        $this->assertDoesNotMatchRegularExpression('/name="api_key_read_permissions\[1\]"[^>]*checked/', $html);
     }
 
     #[Test]

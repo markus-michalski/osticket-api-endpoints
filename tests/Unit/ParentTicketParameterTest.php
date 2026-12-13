@@ -1,5 +1,6 @@
 <?php
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -82,7 +83,7 @@ class ParentTicketParameterTest extends TestCase {
     }
 
     private function createController() {
-        require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
+        require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
         return new ExtendedTicketApiController();
     }
 }

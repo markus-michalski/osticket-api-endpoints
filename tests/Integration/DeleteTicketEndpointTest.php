@@ -1,9 +1,10 @@
 <?php
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use PHPUnit\Framework\TestCase;
 
 // Load the controller
-require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
+require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
 
 /**
  * Integration Tests for DELETE /api/tickets/{number}.json endpoint
@@ -16,7 +17,7 @@ require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
  * - Cascading delete of thread entries from ost_thread_entry table
  * - Removing ticket_pid from child tickets if parent is deleted
  * - Permission checking (can_delete_tickets)
- * - Error handling (404, 401)
+ * - Error handling (404, 403)
  * - Database cleanup verification
  *
  * The deleteTicket() method accepts ticket number as parameter:
@@ -25,7 +26,7 @@ require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
  * Returns:
  * - 200 OK on successful deletion
  * - 404 Not Found if ticket doesn't exist
- * - 401 Unauthorized if API key lacks can_delete_tickets permission
+ * - 403 Forbidden if API key lacks can_delete_tickets permission
  */
 class DeleteTicketEndpointTest extends TestCase {
 
@@ -219,12 +220,12 @@ class DeleteTicketEndpointTest extends TestCase {
     }
 
     /**
-     * Test 401 error when API key lacks DELETE permission
+     * Test 403 error when API key lacks DELETE permission
      *
      * Verifies that only API keys with can_delete_tickets permission
      * can delete tickets
      */
-    public function testReturns401WhenApiKeyLacksDeletePermission(): void {
+    public function testReturns403WhenApiKeyLacksDeletePermission(): void {
         // Setup: Create ticket
         $ticket = new Ticket([
             'id' => 123,
@@ -245,11 +246,11 @@ class DeleteTicketEndpointTest extends TestCase {
         ]);
         API::$mockData['test-key'] = $apiKey;
 
-        // Execute & Assert: Expect 401 exception
+        // Execute & Assert: Expect 403 exception
         $controller = new ExtendedTicketApiController();
 
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(401);
+        $this->expectExceptionCode(403);
         $this->expectExceptionMessage('API key not authorized to delete tickets');
 
         $controller->deleteTicket('781258');
@@ -448,7 +449,7 @@ class DeleteTicketEndpointTest extends TestCase {
         $controller = new ExtendedTicketApiController();
 
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(401);
+        $this->expectExceptionCode(403);
         $this->expectExceptionMessage('API key not authorized to delete tickets');
 
         $controller->deleteTicket('333333');

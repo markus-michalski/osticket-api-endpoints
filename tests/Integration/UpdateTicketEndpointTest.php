@@ -1,9 +1,10 @@
 <?php
 
+use ApiEndpoints\Controllers\ExtendedTicketApiController;
 use PHPUnit\Framework\TestCase;
 
 // Load the controller
-require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
+require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
 
 /**
  * Integration Tests for PATCH/PUT /api/tickets/{number}.json endpoint
@@ -12,7 +13,7 @@ require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
  * - Updating various ticket properties (department, status, priority, etc.)
  * - Validation of all parameters
  * - Permission checking (can_update_tickets OR canCreateTickets)
- * - Error handling (404, 401, 400)
+ * - Error handling (404, 403, 400)
  * - Database persistence verification
  *
  * The update() method accepts these parameters:
@@ -516,9 +517,9 @@ class UpdateTicketEndpointTest extends TestCase {
     }
 
     /**
-     * Test 401 error when API key lacks UPDATE permission
+     * Test 403 error when API key lacks UPDATE permission
      */
-    public function testReturns401WhenApiKeyLacksUpdatePermission(): void {
+    public function testReturns403WhenApiKeyLacksUpdatePermission(): void {
         // Setup: Create ticket
         $ticket = new Ticket([
             'id' => 123,
@@ -539,7 +540,7 @@ class UpdateTicketEndpointTest extends TestCase {
         $controller = new ExtendedTicketApiController();
 
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(401);
+        $this->expectExceptionCode(403);
         $this->expectExceptionMessage('API key not authorized to update tickets');
 
         $controller->update('781258', [
@@ -737,6 +738,31 @@ class UpdateTicketEndpointTest extends TestCase {
         $this->assertEquals(1000, $result->getId());
         $this->assertEquals('Custom note content', $ticket->lastNoteContent);
         $this->assertEquals('Bug Investigation', $ticket->lastNoteTitle);
+    }
+
+    /**
+     * Note attachments arrive in two forms: a form body carries the API's
+     * data-URI form, a JSON or XML body has been through osTicket's parser
+     * fixup already. Both reach postNote() in osTicket's internal form.
+     */
+    public function testNoteAttachmentsAreAcceptedInBothForms(): void {
+        $ticket = new Ticket(['id' => 1000, 'number' => '1000', 'subject' => 'Test Ticket']);
+        Ticket::$mockDataByNumber['1000'] = $ticket;
+        API::$mockData['test-key'] = new API(['key' => 'test-api-key', 'can_update_tickets' => true]);
+
+        (new ExtendedTicketApiController())->update('1000', [
+            'note' => 'With files',
+            'attachments' => [
+                ['a.txt' => 'data:text/plain;base64,eA=='],
+                ['name' => 'b.txt', 'type' => 'text/plain', 'data' => 'y'],
+                'not an attachment',
+            ],
+        ]);
+
+        $this->assertSame([
+            ['name' => 'a.txt', 'type' => 'text/plain', 'data' => 'eA==', 'encoding' => 'base64'],
+            ['name' => 'b.txt', 'type' => 'text/plain', 'data' => 'y'],
+        ], $ticket->lastNoteAttachments);
     }
 
     /**

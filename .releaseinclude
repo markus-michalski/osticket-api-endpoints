@@ -6,17 +6,14 @@ plugin.php
 class.ApiEndpointsPlugin.php
 config.php
 
-# Controllers
+# Entry points of endpoint scripts left in /api/ by version 1.0.0
+# (the controllers themselves are in lib/Controllers/)
 controllers/
 controllers/ExtendedTicketApiController.php
 controllers/SubticketApiController.php
 
 # Libraries
 lib/
-
-# Assets
-assets/
-assets/admin-apikey-extension.js
 
 # Documentation
 README.md

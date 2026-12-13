@@ -7,10 +7,12 @@
  * - Installed but inactive
  * - Installed but returns null
  *
- * Expected: ALL endpoints return 501 Not Implemented
+ * Expected: ALL endpoints return 500 with the plugin's message
  *
  * @group integration
  */
+
+use ApiEndpoints\Controllers\SubticketApiController;
 class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
 
     /**
@@ -64,7 +66,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
     }
 
     /**
-     * Test: getParent() when plugin not installed → 501 error
+     * Test: getParent() when plugin not installed → 500 error
      *
      * Scenario:
      * - API key has permission
@@ -72,7 +74,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Call getParent(childId)
      *
      * Expected:
-     * - Exception with code 501
+     * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
      *
      * @test
@@ -81,9 +83,9 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
         // Create child ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
 
-        // Expect 501 error
+        // Expect 500 error
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Try to get parent (should fail)
@@ -91,7 +93,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
     }
 
     /**
-     * Test: getList() when plugin not installed → 501 error
+     * Test: getList() when plugin not installed → 500 error
      *
      * Scenario:
      * - API key has permission
@@ -99,7 +101,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Call getList(parentId)
      *
      * Expected:
-     * - Exception with code 501
+     * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
      *
      * @test
@@ -108,9 +110,9 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
         // Create parent ticket
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
 
-        // Expect 501 error
+        // Expect 500 error
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Try to get list (should fail)
@@ -118,7 +120,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
     }
 
     /**
-     * Test: createLink() when plugin not installed → 501 error
+     * Test: createLink() when plugin not installed → 500 error
      *
      * Scenario:
      * - API key has permission
@@ -126,7 +128,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Call createLink(parentId, childId)
      *
      * Expected:
-     * - Exception with code 501
+     * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
      *
      * @test
@@ -136,9 +138,9 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
 
-        // Expect 501 error
+        // Expect 500 error
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Try to create link (should fail)
@@ -146,7 +148,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
     }
 
     /**
-     * Test: unlinkChild() when plugin not installed → 501 error
+     * Test: unlinkChild() when plugin not installed → 500 error
      *
      * Scenario:
      * - API key has permission
@@ -154,7 +156,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Call unlinkChild(childId)
      *
      * Expected:
-     * - Exception with code 501
+     * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
      *
      * @test
@@ -163,9 +165,9 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
         // Create child ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
 
-        // Expect 501 error
+        // Expect 500 error
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Try to unlink (should fail)
@@ -180,7 +182,7 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Call any endpoint
      *
      * Expected:
-     * - Same 501 error as with null plugin
+     * - Same 500 error as with null plugin
      *
      * @test
      */
@@ -192,9 +194,9 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
         // Create ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
 
-        // Expect 501 error (same as null plugin)
+        // Expect 500 error (same as null plugin)
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Try to get parent (should fail)

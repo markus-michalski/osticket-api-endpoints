@@ -13,6 +13,12 @@
  *       // handle conversion failure (e.g. send an error response)
  *   }
  */
+
+namespace ApiEndpoints;
+
+use RuntimeException;
+use SimpleXMLElement;
+use Throwable;
 class XmlHelper {
 
     /** XML 1.0 (5th edition) NameStartChar ranges, without ':' (regex character-class body) */
