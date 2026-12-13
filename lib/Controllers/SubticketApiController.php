@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace ApiEndpoints\Controllers;
 
 require_once __DIR__ . '/ExtendedTicketApiController.php';
@@ -22,6 +24,10 @@ use TicketStatus;
 
 /**
  * Subticket API Controller
+ *
+ * Conflicts (a child that already has a parent) are answered with 422, not
+ * 409: osTicket's Http::response() sends a status code it has no text for
+ * as 500.
  *
  * Parent/child links between tickets: get parent, list children, link and
  * unlink. Needs the can_manage_subtickets permission (and can_read_tickets
@@ -82,7 +88,7 @@ class SubticketApiController extends ExtendedTicketApiController {
             return $this->testApiKey;
         }
         if ($this->requestApiKey === null) {
-            $this->requestApiKey = $this->requireApiKey();
+            $this->requestApiKey = $this->requireKey();
         }
         return $this->requestApiKey;
     }
@@ -262,6 +268,9 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @throws ConflictException 422 - Child already has a parent
      */
     public function createLink(string $parentNumber, string $childNumber): array {
+        // 0. Permission check, before anything about the request is judged
+        $this->requireSubticketPermission();
+
         // 1. Validate parent ticket number
         if (empty($parentNumber) || $parentNumber === '0') {
             throw new ValidationException('Invalid parent ticket number');
@@ -277,10 +286,7 @@ class SubticketApiController extends ExtendedTicketApiController {
             throw new ValidationException('Cannot link ticket to itself');
         }
 
-        // 4. Permission check
-        $this->requireSubticketPermission();
-
-        // 5. Plugin availability check (before ticket lookup)
+        // 4. Plugin availability check (before ticket lookup)
         // Note: User is responsible for having the plugin installed
         $plugin = $this->getSubticketPlugin();
 

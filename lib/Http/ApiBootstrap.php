@@ -74,6 +74,18 @@ class ApiBootstrap
      */
     public static function rejectLegacyScript(): never
     {
+        // Scripts of 2.0.0 did not load osTicket before they called the
+        // plugin, so osTicket's Http class may not exist
+        if (!class_exists('Http')) {
+            http_response_code(404);
+            header('Content-Type: application/json');
+            echo json_encode([
+                'error' => true,
+                'message' => 'This URL is no longer supported. Use the /api/tickets/... endpoints instead.',
+            ]);
+            exit;
+        }
+
         self::sendErrorResponse(
             404,
             'This URL is no longer supported. Use the /api/tickets/... endpoints instead.'

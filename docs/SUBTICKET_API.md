@@ -346,7 +346,7 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 3. Haken bei "Subtickets verwalten" setzen
 4. Speichern
 
-### "Child already has a different parent" (409)
+### "Child already has a different parent" (422)
 
 **Ursache:** Child-Ticket ist bereits mit anderem Parent verknüpft
 

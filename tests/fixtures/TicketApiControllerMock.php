@@ -60,11 +60,28 @@ class TicketApiController {
      */
     public static array $onErrorCalls = [];
 
+    /**
+     * Entries core's logError() was asked to write
+     *
+     * @var list<array{0: string, 1: string, 2: bool}>
+     */
+    public static array $logErrorCalls = [];
+
+    /**
+     * What createTicket() reports through exerr() instead of creating a
+     * ticket, as core does for a failed validation: [status, message]
+     *
+     * @var array{0: int, 1: string}|null
+     */
+    public static ?array $createFailure = null;
+
     public static function resetCalls(): void {
         self::$getRequestCalls = [];
         self::$validateCalls = [];
         self::$createCalls = [];
         self::$onErrorCalls = [];
+        self::$logErrorCalls = [];
+        self::$createFailure = null;
     }
 
     /**
@@ -126,6 +143,16 @@ class TicketApiController {
     public function create($format) {
         self::$createCalls[] = $format;
 
+        // Core reads a mail through a try block that turns every error of
+        // reading it into an EmailParseError
+        if (!strcasecmp($format, 'email') && self::$createFailure !== null) {
+            try {
+                return $this->exerr(...self::$createFailure);
+            } catch (Exception $e) {
+                throw new EmailParseError($e->getMessage());
+            }
+        }
+
         // Parse data from $_POST
         $data = $_POST;
 
@@ -135,7 +162,15 @@ class TicketApiController {
         return $ticket;
     }
 
+    protected function logError($subj, $msg, $fatal = false) {
+        self::$logErrorCalls[] = [$subj, $msg, $fatal];
+    }
+
     public function createTicket($data, $source = 'API') {
+        if (self::$createFailure !== null) {
+            return $this->exerr(...self::$createFailure);
+        }
+
         // Simulate parent::createTicket() behavior
         // This is called by extended controller's create()
 

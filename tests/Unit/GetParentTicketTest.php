@@ -45,6 +45,7 @@ class GetParentTicketTest extends TestCase {
         Ticket::$mockDataByNumber = [];
         TicketStatus::$mockData = [];
         SubticketPlugin::$mockEnabled = true;
+        SubticketPlugin::$getParentFailure = null;
     }
 
     protected function tearDown(): void {
@@ -56,6 +57,25 @@ class GetParentTicketTest extends TestCase {
         Ticket::$mockDataByNumber = [];
         TicketStatus::$mockData = [];
         SubticketPlugin::$mockEnabled = true;
+        SubticketPlugin::$getParentFailure = null;
+    }
+
+    /**
+     * A subticket plugin that fails while looking up the parent counts as
+     * "no parent"; the exception must be caught inside the namespace of the
+     * controller (a missing `use Exception;` would let it escape as a 500)
+     */
+    public function testAFailingPluginLookupCountsAsNoParent(): void {
+        Ticket::$mockData[200] = new Ticket(['id' => 200, 'number' => 'ABC200', 'subject' => 'Child', 'status_id' => 1, 'pid' => 100]);
+        $apiKey = $this->createApiKeyWithPermission();
+        $this->registerSubticketPlugin();
+        SubticketPlugin::$getParentFailure = new RuntimeException('plugin table missing');
+
+        $controller = $this->createSubticketController();
+        $controller->setTestApiKey($apiKey);
+        $result = $controller->getParent('ABC200');
+
+        $this->assertSame(['parent' => null], $result);
     }
 
     /**

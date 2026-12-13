@@ -10,7 +10,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A ticket update checks every requested change before it applies any, and
- * writes the ticket row with a single save().
+ * writes the ticket row with a single save() (a reopen makes osTicket save
+ * in more steps).
  *
  * The status (osTicket's own status workflow), the priority (an answer of
  * the ticket form) and the note (a thread entry) are separate osTicket
@@ -54,6 +55,7 @@ class AtomicTicketUpdateTest extends TestCase
     {
         $_POST = [];
         DynamicFormEntry::$withoutPriority = [];
+        DynamicFormEntry::$failSave = false;
     }
 
     private function update(array $data): Ticket
@@ -178,6 +180,112 @@ class AtomicTicketUpdateTest extends TestCase
 
         $this->assertSame('Ticket has no priority field', $e->getMessage());
         $this->assertSame([], $this->ticket->saves);
+    }
+
+    /**
+     * Reopening a ticket makes osTicket assign an agent (and save it in a
+     * step of its own); an agent named in the request wins
+     */
+    #[Test]
+    public function anAgentNamedInTheRequestWinsOverTheOneOfAReopen(): void
+    {
+        TicketStatus::$mockData[1] = new TicketStatus(['id' => 1, 'name' => 'Open', 'state' => 'open']);
+        $this->ticket->statusId = 3;
+        $this->ticket->reopenAssigns = 99;
+
+        $this->update(['statusId' => 1, 'departmentId' => 2, 'staffId' => 7]);
+
+        $this->assertSame(7, $this->ticket->getStaffId());
+        $this->assertSame(['staff_id'], end($this->ticket->saves));
+    }
+
+    #[Test]
+    public function aReopenWithoutAgentKeepsTheOneOsTicketAssigned(): void
+    {
+        TicketStatus::$mockData[1] = new TicketStatus(['id' => 1, 'name' => 'Open', 'state' => 'open']);
+        $this->ticket->statusId = 3;
+        $this->ticket->reopenAssigns = 99;
+
+        $this->update(['statusId' => 1]);
+
+        $this->assertSame(99, $this->ticket->getStaffId());
+        $this->assertCount(2, $this->ticket->saves, 'the assignment and the status, nothing more');
+    }
+
+    public static function wrongKinds(): array
+    {
+        return [
+            'departmentId array' => ['departmentId', [1]],
+            'topicId array' => ['topicId', [4]],
+            'slaId float' => ['slaId', 2.5],
+            'statusId boolean' => ['statusId', true],
+            'staffId array' => ['staffId', [7]],
+            'priorityId array' => ['priorityId', ['High']],
+            'parentTicketNumber array' => ['parentTicketNumber', ['100020']],
+            'dueDate number' => ['dueDate', 20250131],
+        ];
+    }
+
+    /**
+     * A value of the wrong kind is a bad request, not a server error
+     */
+    #[Test]
+    #[\PHPUnit\Framework\Attributes\DataProvider('wrongKinds')]
+    public function aValueOfTheWrongKindIsRejectedBeforeAnyChange(string $name, mixed $value): void
+    {
+        $e = $this->updateExpecting(ValidationException::class, ['departmentId' => 2, $name => $value]);
+
+        $this->assertStringContainsString("Invalid value for parameter '$name'", $e->getMessage());
+        $this->assertSame([], $this->ticket->saves);
+    }
+
+    /**
+     * osTicket refuses a note that is "empty" in PHP's sense; that is found
+     * before anything is changed
+     */
+    #[Test]
+    public function aNoteOsTicketWouldRefuseIsRejectedBeforeAnyChange(): void
+    {
+        $e = $this->updateExpecting(ValidationException::class, ['departmentId' => 2, 'note' => '0']);
+
+        $this->assertSame('Note content is required', $e->getMessage());
+        $this->assertSame([], $this->ticket->saves);
+    }
+
+    /**
+     * After the checks only a failure can remain; the client is told so
+     * (500) and not that its request was refused
+     */
+    #[Test]
+    public function aNoteOsTicketRefusesAfterAllIsAServerFailure(): void
+    {
+        $this->ticket->noteRefusal = 'Note content is required';
+        $_POST = ['format' => 'html'];
+
+        $e = $this->updateExpecting(RuntimeException::class, ['departmentId' => 2, 'note' => 'Hello']);
+
+        $this->assertSame('Failed to post note: Note content is required', $e->getMessage());
+        $this->assertSame(['format' => 'html'], $_POST);
+    }
+
+    #[Test]
+    public function aFailedSaveIsAServerFailure(): void
+    {
+        $this->ticket->failSave = true;
+
+        $e = $this->updateExpecting(RuntimeException::class, ['departmentId' => 2]);
+
+        $this->assertSame('Failed to save ticket 100010', $e->getMessage());
+    }
+
+    #[Test]
+    public function aFailedPrioritySaveIsAServerFailure(): void
+    {
+        DynamicFormEntry::$failSave = true;
+
+        $e = $this->updateExpecting(RuntimeException::class, ['priorityId' => 1]);
+
+        $this->assertSame('Failed to save the priority of ticket 100010', $e->getMessage());
     }
 
     #[Test]

@@ -58,7 +58,6 @@ class RoutingTestPlugin extends ApiEndpointsPlugin
  * core's matching rules: one HTTP method per route, positional arguments,
  * missing optional trailing groups.
  */
-#[CoversClass(ApiEndpointsPlugin::class)]
 /**
  * A plugin whose route setup fails
  */
@@ -74,6 +73,7 @@ class FailingRoutesPlugin extends ApiEndpointsPlugin
     }
 }
 
+#[CoversClass(ApiEndpointsPlugin::class)]
 #[CoversClass(ApiEndpointRoutes::class)]
 #[CoversClass(ApiEndpointHandlers::class)]
 class ApiRoutingTest extends TestCase

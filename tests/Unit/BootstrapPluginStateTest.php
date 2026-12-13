@@ -77,6 +77,30 @@ class BootstrapPluginStateTest extends TestCase
     }
 
     /**
+     * Scripts of 2.0.0 did not load osTicket before they called the plugin,
+     * so osTicket's Http class does not exist there; the answer is still a
+     * 404 with the pointer
+     */
+    #[Test]
+    public function aLeftoverScriptOf200AnswersWithoutOsTicketLoaded(): void
+    {
+        $script = tempnam(sys_get_temp_dir(), 'legacy-probe');
+        file_put_contents($script, "<?php\nrequire " . var_export(dirname(__DIR__, 2) . '/lib/ApiBootstrap.php', true)
+            . ";\nApiBootstrap::initialize();\n");
+
+        try {
+            $output = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1');
+        } finally {
+            unlink($script);
+        }
+
+        $body = json_decode($output, true);
+        $this->assertIsArray($body, $output);
+        $this->assertTrue($body['error']);
+        $this->assertStringContainsString('/api/tickets/', $body['message']);
+    }
+
+    /**
      * Without a leftover script, the plugin declares no generic global
      * class names
      */

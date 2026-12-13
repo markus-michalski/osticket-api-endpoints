@@ -56,9 +56,12 @@ class ApiEndpointHandlers
     public function updateTicket(string $number, string $format = 'json'): void
     {
         ApiBootstrap::forFormat($format)->execute(function () use ($number, $format) {
+            $controller = $this->ticketController();
+            // Authenticate before the body is read: 401 whatever the body is
+            $controller->authorizeUpdate();
             $data = $this->requestParser()->parse($format, anyXmlRoot: true);
 
-            return $this->ticketController()->update($number, $data)->getNumber();
+            return $controller->update($number, $data)->getNumber();
         });
     }
 
@@ -131,6 +134,9 @@ class ApiEndpointHandlers
     public function linkSubticket(string $number, string $format = 'json'): void
     {
         ApiBootstrap::forFormat($format)->execute(function () use ($number, $format) {
+            $controller = $this->subticketController();
+            // Authenticate before the body is read: 401 whatever the body is
+            $controller->requireSubticketPermission();
             $data = $this->requestParser()->parse($format, anyXmlRoot: true);
 
             $childNumber = isset($data['childId']) && is_scalar($data['childId'])
@@ -140,7 +146,7 @@ class ApiEndpointHandlers
                 throw new ValidationException('Missing childId in request body');
             }
 
-            return $this->subticketController()->createLink($number, $childNumber);
+            return $controller->createLink($number, $childNumber);
         });
     }
 

@@ -140,15 +140,20 @@ class ExtendedTicketApiController extends TicketApiController {
         $error = (string)$error;
         $code = (int)$code;
 
-        // Core's log entry (osTicket system log), without core's response
-        $this->onError($code, $error, null, true);
+        // Core's log entry (osTicket system log, as a warning like core's
+        // own error path), without core's response. The API key is not
+        // added to the entry, unlike in core.
+        $this->logError(sprintf('%s (%s)', __('API Error'), $code), $error, false);
 
+        // Core sends every message it passes here to the client, so they
+        // are public: for ticket creation they are the validation messages
+        // ("Unable to create new ticket :email: Valid email required")
         throw match ($code) {
             400 => new ValidationException($error),
             401 => new UnauthorizedException($error),
             403 => new ForbiddenException($error),
             404 => new NotFoundException($error),
-            default => new ApiException($error, $code),
+            default => new ApiException($error, $code, true),
         };
     }
 
@@ -249,7 +254,13 @@ class ExtendedTicketApiController extends TicketApiController {
 
         // Skip email format (not supported by our plugin)
         if (!strcasecmp($format, 'email')) {
-            return parent::create($format);
+            try {
+                return parent::create($format);
+            } catch (\EmailParseError $e) {
+                // Core wraps every error of reading the mail, including the
+                // exception exerr() throws, into this class
+                throw new ValidationException($e->getMessage(), $e);
+            }
         }
 
         // Get request body data
@@ -342,8 +353,10 @@ class ExtendedTicketApiController extends TicketApiController {
      *    date) are set on the ticket, not yet saved
      * 2. a status change goes through osTicket's status workflow, which
      *    checks the ticket as it will be (a new help topic counts) and saves
-     *    it together with the fields; without a status change the fields
-     *    are saved once
+     *    it with the fields; reopening a ticket makes osTicket assign an
+     *    agent, which it saves in a further step, and an agent named in the
+     *    request is saved after it. Without a status change the fields are
+     *    saved once
      * 3. priority, an answer of the ticket form
      * 4. internal note, a thread entry
      *
@@ -358,11 +371,7 @@ class ExtendedTicketApiController extends TicketApiController {
      */
     public function update(string $ticketNumber, array $data, bool $skipPermissionCheck = false): Ticket
     {
-        $key = null;
-        if (!$skipPermissionCheck) {
-            $key = $this->requireKey();
-            $this->permissionChecker->require($key, Permission::UpdateTickets, 'update tickets');
-        }
+        $key = $skipPermissionCheck ? null : $this->authorizeUpdate();
 
         $ticket = Ticket::lookupByNumber($ticketNumber);
         if (!$ticket) {
@@ -390,6 +399,43 @@ class ExtendedTicketApiController extends TicketApiController {
     }
 
     /**
+     * Authenticate the request and check the update permission
+     *
+     * The update route calls this before it reads the request body, so a
+     * request without a valid key is answered 401 whatever its body is.
+     *
+     * @return API The API key of the request
+     * @throws UnauthorizedException Without a valid key
+     * @throws ForbiddenException If the key may not update tickets
+     */
+    public function authorizeUpdate(): API
+    {
+        $key = $this->requireKey();
+        $this->permissionChecker->require($key, Permission::UpdateTickets, 'update tickets');
+
+        return $key;
+    }
+
+    /**
+     * A body value that must be a number or a string
+     *
+     * The validators take int|string; an array, an object, a boolean or a
+     * float would end in a TypeError and a 500 for what is a bad request.
+     *
+     * @return int|string
+     * @throws ValidationException
+     */
+    private function scalarParam(array $data, string $name): int|string
+    {
+        $value = $data[$name];
+        if (!is_int($value) && !is_string($value)) {
+            throw new ValidationException(sprintf("Invalid value for parameter '%s'", $name));
+        }
+
+        return $value;
+    }
+
+    /**
      * Check every requested change against the ticket, without changing it
      *
      * @param API|null $key The API key; null skips the permission checks
@@ -402,11 +448,11 @@ class ExtendedTicketApiController extends TicketApiController {
     private function checkUpdate(Ticket $ticket, array $data, ?API $key): array
     {
         $deptId = isset($data['departmentId'])
-            ? $this->validator->validateDepartmentId($data['departmentId'])
+            ? $this->validator->validateDepartmentId($this->scalarParam($data, 'departmentId'))
             : null;
 
         $topicId = isset($data['topicId'])
-            ? $this->validator->validateTopicId($data['topicId'])
+            ? $this->validator->validateTopicId($this->scalarParam($data, 'topicId'))
             : null;
 
         // User provides ticket NUMBER, we convert to internal ID
@@ -415,25 +461,25 @@ class ExtendedTicketApiController extends TicketApiController {
             if ($key !== null) {
                 $this->requireSubticketPermissionForParent($key);
             }
-            $parentId = $this->validator->validateParentTicketId($data['parentTicketNumber']);
+            $parentId = $this->validator->validateParentTicketId($this->scalarParam($data, 'parentTicketNumber'));
         }
 
         $statusId = isset($data['statusId'])
-            ? $this->validator->validateStatusId($data['statusId'])
+            ? $this->validator->validateStatusId($this->scalarParam($data, 'statusId'))
             : null;
         if ($statusId !== null && $ticket->getStatusId() == $statusId) {
             $statusId = null;
         }
 
         $slaId = isset($data['slaId'])
-            ? $this->validator->validateSlaId($data['slaId'])
+            ? $this->validator->validateSlaId($this->scalarParam($data, 'slaId'))
             : null;
 
         // `priorityId` is the documented parameter name; `priority` is
         // accepted as an alias. `priorityId` wins if both are sent.
-        $priorityInput = $data['priorityId'] ?? $data['priority'] ?? null;
-        $priorityId = $priorityInput !== null
-            ? $this->validator->validatePriorityId($priorityInput)
+        $priorityName = isset($data['priorityId']) ? 'priorityId' : 'priority';
+        $priorityId = isset($data[$priorityName])
+            ? $this->validator->validatePriorityId($this->scalarParam($data, $priorityName))
             : null;
         $priorityForm = null;
         if ($priorityId !== null && (int)$ticket->getPriorityId() !== $priorityId) {
@@ -442,9 +488,12 @@ class ExtendedTicketApiController extends TicketApiController {
 
         // The agent needs access to the department the ticket ends up in
         $staffId = isset($data['staffId'])
-            ? $this->validator->validateStaffId($data['staffId'], (int)($deptId ?? $ticket->getDeptId()))
+            ? $this->validator->validateStaffId($this->scalarParam($data, 'staffId'), (int)($deptId ?? $ticket->getDeptId()))
             : null;
 
+        if (isset($data['dueDate']) && !is_string($data['dueDate'])) {
+            throw new ValidationException("Invalid value for parameter 'dueDate'");
+        }
         $updateDueDate = array_key_exists('dueDate', $data);
         $dueDate = $updateDueDate
             ? $this->validator->validateDueDate($data['dueDate'])
@@ -453,6 +502,11 @@ class ExtendedTicketApiController extends TicketApiController {
         $note = $data['note'] ?? null;
         if ($note !== null && !is_string($note)) {
             throw new ValidationException('Invalid value for parameter \'note\'');
+        }
+        // osTicket refuses a note that is empty in PHP's sense ("0"); that
+        // must not surface after the ticket has been changed
+        if ($note !== null && trim($note) !== '' && !$note) {
+            throw new ValidationException('Note content is required');
         }
         $noteFormat = 'markdown';
         if (isset($data['noteFormat'])) {
@@ -509,8 +563,9 @@ class ExtendedTicketApiController extends TicketApiController {
      * Change the status through osTicket's status workflow
      *
      * setStatus() saves the ticket, including the fields set before, and
-     * logs the change. If osTicket refuses the status after all, nothing
-     * has been saved.
+     * logs the change; on a reopen osTicket saves the ticket in more than
+     * one step. If osTicket refuses the status after all, nothing has been
+     * saved.
      *
      * @throws ValidationException If osTicket refuses the status
      */
@@ -613,7 +668,7 @@ class ExtendedTicketApiController extends TicketApiController {
      *
      * @param array{text: string, format: string} $note
      * @param array $data The update request, for title and attachments
-     * @throws ValidationException If osTicket rejects the note
+     * @throws RuntimeException If osTicket does not accept the note
      */
     private function postInternalNote(Ticket $ticket, array $note, array $data): void
     {
@@ -633,8 +688,10 @@ class ExtendedTicketApiController extends TicketApiController {
         $_POST['note'] = $note['text'];
         try {
             $errors = [];
+            // The ticket has been changed by now: a refusal of the note is a
+            // failure of the request, not a rejection of it
             if (!$ticket->postNote($noteVars, $errors, false, false)) {
-                throw new ValidationException('Failed to post note: ' . implode(', ', $errors));
+                throw new RuntimeException('Failed to post note: ' . implode(', ', $errors));
             }
         } finally {
             $_POST = $previousPost;

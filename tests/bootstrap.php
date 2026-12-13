@@ -245,6 +245,15 @@ if (!class_exists('Ticket')) {
         public $closeable = true;
         /** Throwable postNote() throws */
         public ?Throwable $noteFailure = null;
+        /** Error postNote() reports instead of posting, as core does */
+        public ?string $noteRefusal = null;
+        /** Whether save() fails (a database error) */
+        public bool $failSave = false;
+        /**
+         * The agent osTicket assigns when a ticket is reopened, saved in a
+         * step of its own as core's setStatus() does; false: none
+         */
+        public $reopenAssigns = false;
         /** $_POST as postNote() saw it */
         public ?array $postDuringNote = null;
 
@@ -412,6 +421,10 @@ if (!class_exists('Ticket')) {
                 $errors['err'] = $this->refuseStatus;
                 return false;
             }
+            if ($this->reopenAssigns !== false) {
+                $this->__set('staff_id', $this->reopenAssigns);
+                $this->save();
+            }
             // Core saves the ticket with the new status
             $this->statusId = $statusId;
             $this->save();
@@ -434,6 +447,9 @@ if (!class_exists('Ticket')) {
         }
 
         public function save() {
+            if ($this->failSave) {
+                return false;
+            }
             $this->saves[] = array_keys($this->dirty);
             $this->dirty = [];
             // Sync ht array changes to properties (for ExtendedTicketApiController updates)
@@ -499,6 +515,10 @@ if (!class_exists('Ticket')) {
             if ($this->noteFailure !== null) {
                 throw $this->noteFailure;
             }
+            if ($this->noteRefusal !== null) {
+                $errors['note'] = $this->noteRefusal;
+                return false;
+            }
             $this->noteWasPosted = true;
             $this->lastNoteContent = $vars['note'] ?? null;
             $this->lastNoteTitle = $vars['title'] ?? 'API Update';
@@ -506,6 +526,10 @@ if (!class_exists('Ticket')) {
             return true; // Success
         }
     }
+}
+
+if (!class_exists('EmailParseError')) {
+    class EmailParseError extends Exception {}
 }
 
 if (!class_exists('API')) {
@@ -605,6 +629,8 @@ if (!class_exists('Priority')) {
 if (!class_exists('DynamicFormEntry')) {
     class DynamicFormEntry {
         public static array $withoutPriority = [];
+        /** Whether save() fails (a database error) */
+        public static bool $failSave = false;
         private $ticket;
         private $pendingPriorityId = null;
 
@@ -635,6 +661,9 @@ if (!class_exists('DynamicFormEntry')) {
         }
 
         public function save() {
+            if (self::$failSave) {
+                return false;
+            }
             if ($this->pendingPriorityId !== null) {
                 $this->ticket->setPriorityId($this->pendingPriorityId);
             }
@@ -943,6 +972,9 @@ if (!class_exists('SubticketPlugin')) {
          */
         public static $callLog = [];
 
+        /** Throwable getParent() throws, as a plugin that fails does */
+        public static ?Throwable $getParentFailure = null;
+
         /**
          * Constructor - throws exception if plugin is disabled
          */
@@ -957,6 +989,7 @@ if (!class_exists('SubticketPlugin')) {
          */
         public static function resetCallLog() {
             self::$callLog = [];
+            self::$getParentFailure = null;
         }
 
         /**
@@ -966,6 +999,9 @@ if (!class_exists('SubticketPlugin')) {
          * @return array|null Parent ticket data or null
          */
         public function getParent($childId) {
+            if (self::$getParentFailure !== null) {
+                throw self::$getParentFailure;
+            }
             // Get child ticket
             $childTicket = Ticket::lookup($childId);
             if (!$childTicket || !$childTicket->getPid()) {

@@ -163,6 +163,12 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateTicketRequest'
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/UpdateTicketRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UpdateTicketRequest'
       responses:
         '200':
           description: Ticket updated successfully
@@ -427,8 +433,20 @@ paths:
         - $ref: '#/components/parameters/responseFormat'
       requestBody:
         required: true
+        description: The body is read in the format of the URL extension (`.json` or `.xml`).
         content:
           application/json:
+            schema:
+              type: object
+              required:
+                - childId
+              properties:
+                childId:
+                  type: string
+                  description: Child ticket number
+                  examples:
+                    - '781259'
+          application/xml:
             schema:
               type: object
               required:
@@ -470,6 +488,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/XmlErrorResponse'
         '500':
           $ref: '#/components/responses/PluginUnavailable'
 

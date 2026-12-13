@@ -159,10 +159,13 @@ class ApiRequestParser
         }
 
         if (!class_exists('ApiXmlDataParser') || !function_exists('xml_parser_create')) {
-            throw new ApiException('XML extension not supported', 415);
+            // A server condition, not a fault of the request
+            throw new ApiException('XML extension not supported', 500, true);
         }
 
-        $stream = fopen('php://memory', 'r+');
+        // Spills to a temporary file beyond 1 MiB, so a large body (a ticket
+        // with attachments) is not held in memory a second time
+        $stream = fopen('php://temp/maxmemory:1048576', 'r+');
         if ($stream === false) {
             throw new RuntimeException('Unable to buffer the request body');
         }

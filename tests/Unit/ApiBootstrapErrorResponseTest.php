@@ -12,14 +12,20 @@ require_once __DIR__ . '/../../lib/Http/ApiBootstrap.php';
 #[CoversClass(ApiBootstrap::class)]
 class ApiBootstrapErrorResponseTest extends TestCase
 {
+    private string $previousErrorLog = '';
+
     protected function setUp(): void
     {
+        // The failures these tests provoke are logged, which is not test output
+        $this->previousErrorLog = (string)ini_get('error_log');
+        ini_set('error_log', '/dev/null');
         Http::reset();
         Http::$throwOnResponse = true;
     }
 
     protected function tearDown(): void
     {
+        ini_set('error_log', $this->previousErrorLog);
         Http::reset();
     }
 

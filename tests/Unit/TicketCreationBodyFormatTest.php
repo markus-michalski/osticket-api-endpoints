@@ -234,6 +234,36 @@ class TicketCreationBodyFormatTest extends TestCase
         $this->assertSame([], $this->createdTickets());
     }
 
+    public static function nonScalarValues(): array
+    {
+        return [
+            'departmentId array' => ['departmentId', [1]],
+            'departmentId boolean' => ['departmentId', true],
+            'format array' => ['format', ['x']],
+            'parentTicketNumber object' => ['parentTicketNumber', ['a' => 'b']],
+        ];
+    }
+
+    /**
+     * A value of the wrong kind is a bad request, not a server error
+     */
+    #[Test]
+    #[DataProvider('nonScalarValues')]
+    public function aValueOfTheWrongKindIsABadRequest(string $name, mixed $value): void
+    {
+        $this->giveKey(['can_create_tickets' => true, 'can_manage_subtickets' => true]);
+        $_SERVER['CONTENT_TYPE'] = 'application/json';
+        $this->plugin->body = json_encode([
+            'subject' => 'S', 'name' => 'N', 'email' => 'a@b.de', 'message' => 'M', $name => $value,
+        ]);
+
+        $this->create('json');
+
+        $this->assertSame(400, Http::$lastResponse['code'] ?? null);
+        $this->assertStringContainsString("Invalid value for parameter '$name'", (string)Http::$lastResponse['content']);
+        $this->assertSame([], $this->createdTickets());
+    }
+
     #[Test]
     public function emailBodyIsLeftToTheCoreCreatePath(): void
     {

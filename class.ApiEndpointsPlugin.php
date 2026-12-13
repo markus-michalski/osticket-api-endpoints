@@ -214,7 +214,7 @@ class ApiEndpointsPlugin extends Plugin {
 
             // 1. Validate format parameter (if provided)
             if (isset($_POST['format'])) {
-                $format_param = $controller->validateFormat($_POST['format']);
+                $format_param = $controller->validateFormat($this->scalarPostValue('format'));
 
                 // Check if Markdown plugin is required and active
                 if ($format_param === 'markdown' &&
@@ -229,7 +229,7 @@ class ApiEndpointsPlugin extends Plugin {
 
             // 2. Validate departmentId parameter (if provided)
             if (isset($_POST['departmentId'])) {
-                $deptId = $controller->validateDepartmentId($_POST['departmentId']);
+                $deptId = $controller->validateDepartmentId($this->scalarPostValue('departmentId'));
                 // Map to 'deptId' for ExtendedTicketApiController::createTicket()
                 $_POST['deptId'] = $deptId;
                 unset($_POST['departmentId']);
@@ -245,7 +245,7 @@ class ApiEndpointsPlugin extends Plugin {
             // to an internal ticket ID (issue #19).
             if (isset($_POST['parentTicketNumber'])) {
                 $controller->requireSubticketPermissionForParent($key);
-                $controller->validateParentTicketId($_POST['parentTicketNumber']);
+                $controller->validateParentTicketId($this->scalarPostValue('parentTicketNumber'));
             }
 
             // 4. Run osTicket core's request validation on the core fields of a
@@ -280,6 +280,24 @@ class ApiEndpointsPlugin extends Plugin {
             }
             ApiBootstrap::sendErrorResponse($code, $message, $format);
         }
+    }
+
+    /**
+     * A request value that must be a number or a string
+     *
+     * An array, an object, a boolean or a float would end in a TypeError of
+     * the validators and so in a 500 for what is a bad request.
+     *
+     * @return int|string
+     * @throws ValidationException
+     */
+    private function scalarPostValue(string $name) {
+        $value = $_POST[$name];
+        if (!is_int($value) && !is_string($value)) {
+            throw new ValidationException(sprintf("Invalid value for parameter '%s'", $name));
+        }
+
+        return $value;
     }
 
     /**

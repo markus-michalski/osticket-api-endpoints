@@ -66,6 +66,11 @@ class RecordingControllerHandlers extends ApiEndpointHandlers
                 return (array)RecordingControllerHandlers::record('getTicket', [$ticketIdentifier]);
             }
 
+            public function authorizeUpdate(): API
+            {
+                return new API(['key' => 'recording-key']);
+            }
+
             public function update(string $ticketNumber, array $data, bool $skipPermissionCheck = false): Ticket
             {
                 RecordingControllerHandlers::record('update', [$ticketNumber, $data]);
@@ -103,6 +108,10 @@ class RecordingControllerHandlers extends ApiEndpointHandlers
     protected function subticketController(): SubticketApiController
     {
         return new class(null) extends SubticketApiController {
+            public function requireSubticketPermission(): void
+            {
+            }
+
             public function getList(string $parentNumber): array
             {
                 return (array)RecordingControllerHandlers::record('getList', [$parentNumber]);
