@@ -19,6 +19,30 @@ if (!class_exists('Plugin')) {
     }
 }
 
+// osTicket's form fields, as far as the plugin's settings form uses them:
+// the options passed to the constructor, and getConfiguration()
+if (!class_exists('FormField')) {
+    class FormField {
+        public array $options;
+
+        public function __construct($options = array()) {
+            $this->options = $options;
+        }
+
+        public function get($name) {
+            return $this->options[$name] ?? null;
+        }
+
+        public function getConfiguration() {
+            return $this->options['configuration'] ?? array();
+        }
+    }
+    class BooleanField extends FormField {}
+    class TextboxField extends FormField {}
+    class SectionBreakField extends FormField {}
+    class FreeTextField extends FormField {}
+}
+
 if (!class_exists('PluginConfig')) {
     class PluginConfig {
         private $data = [];

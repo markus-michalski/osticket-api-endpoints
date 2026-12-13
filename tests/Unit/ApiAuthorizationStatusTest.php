@@ -151,6 +151,61 @@ class ApiAuthorizationStatusTest extends TestCase
         $this->assertCount(0, Ticket::$mockData);
     }
 
+    /**
+     * A request through the routes the plugin registers, with its real
+     * handlers
+     */
+    private function request(string $method, string $path): array
+    {
+        $_SERVER['REQUEST_METHOD'] = $method;
+        $dispatcher = patterns('');
+        (new ApiEndpointsPlugin())->onApiRequest($dispatcher);
+
+        try {
+            return $this->respond(fn() => $dispatcher->resolve($path));
+        } finally {
+            unset($_SERVER['REQUEST_METHOD']);
+        }
+    }
+
+    public static function updatesWithoutKey(): array
+    {
+        return [
+            'PATCH json' => ['PATCH', '/tickets/100010.json', 'application/json'],
+            'PATCH xml' => ['PATCH', '/tickets/100010.xml', 'application/xml'],
+            'PUT json' => ['PUT', '/tickets/100010.json', 'application/json'],
+            'PUT xml' => ['PUT', '/tickets/100010.xml', 'application/xml'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('updatesWithoutKey')]
+    public function anUpdateRouteWithoutKeyGets401InTheFormatOfTheUrl(string $method, string $path, string $contentType): void
+    {
+        $_POST = ['priorityId' => '2'];
+
+        $response = $this->request($method, $path);
+
+        $this->assertSame(401, $response['code'], (string)$response['content']);
+        $this->assertSame($contentType, $response['contentType']);
+        $this->assertStringContainsString('Valid API key required', (string)$response['content']);
+    }
+
+    /**
+     * POST /tickets.email is the plugin's create route too; its errors are
+     * plain text, like osTicket's
+     */
+    #[Test]
+    public function theEmailCreateRouteWithoutKeyGets401AsPlainText(): void
+    {
+        $response = $this->request('POST', '/tickets.email');
+
+        $this->assertSame(401, $response['code']);
+        $this->assertSame('text/plain', $response['contentType']);
+        $this->assertSame('Valid API key required', (string)$response['content']);
+        $this->assertCount(0, Ticket::$mockData);
+    }
+
     public static function coreErrors(): array
     {
         return [
