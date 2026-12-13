@@ -99,6 +99,10 @@ class ApiEndpointsPlugin extends Plugin {
      * core routes, in the order ApiEndpointRoutes defines, so its ticket
      * creation replaces core's POST /tickets.{xml|json|email}.
      *
+     * The signal runs for every API request, osTicket's own endpoints
+     * included. A failure here is logged and leaves the dispatcher as it
+     * was, so osTicket's routes keep working without the plugin's.
+     *
      * @param Dispatcher $dispatcher API route dispatcher
      */
     function onApiRequest($dispatcher) {
@@ -107,22 +111,30 @@ class ApiEndpointsPlugin extends Plugin {
             return;
         }
 
-        require_once __DIR__ . '/controllers/ExtendedTicketApiController.php';
+        try {
+            require_once __DIR__ . '/controllers/ExtendedTicketApiController.php';
 
-        $handlers = $this->createEndpointHandlers();
-        $routes = array_merge(
-            [url_post('^/tickets\.(?P<format>xml|json|email)$', [$this, 'handleTicketCreation'])],
-            ApiEndpointRoutes::build($handlers)
-        );
+            $handlers = $this->createEndpointHandlers();
+            $routes = array_merge(
+                [url_post('^/tickets\.(?P<format>xml|json|email)$', [$this, 'handleTicketCreation'])],
+                ApiEndpointRoutes::build($handlers)
+            );
+            // The 405 answers for the other URLs go behind every other
+            // route, so a route of another plugin for the same URL with
+            // another method is still reached
+            $fallbacks = ApiEndpointRoutes::buildFallbacks($handlers);
+        } catch (Throwable $e) {
+            error_log(sprintf(
+                '[API-ENDPOINTS-ERROR] Routes not registered: %s: %s in %s:%d',
+                get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()
+            ));
+            return;
+        }
 
         // The dispatcher has no prepend(); insert the whole list at once to
         // keep its order
         array_splice($dispatcher->urls, 0, 0, $routes);
-
-        // The 405 answers for the other URLs go behind every other route, so
-        // a route of another plugin for the same URL with another method
-        // is still reached
-        foreach (ApiEndpointRoutes::buildFallbacks($handlers) as $route) {
+        foreach ($fallbacks as $route) {
             $dispatcher->urls[] = $route;
         }
     }

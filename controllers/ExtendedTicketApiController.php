@@ -327,6 +327,23 @@ class ExtendedTicketApiController extends TicketApiController {
      * Allows updating ticket properties that can't be set during creation
      * due to osTicket's internal rules (e.g., Topic overriding departmentId)
      *
+     * Every requested change is checked before anything is saved, including
+     * what osTicket itself could refuse (closing a ticket that cannot be
+     * closed, a ticket form without priority field); a rejected request
+     * changes nothing. The changes are then applied in this order:
+     *
+     * 1. the ticket's own fields (department, topic, parent, SLA, agent, due
+     *    date) are set on the ticket, not yet saved
+     * 2. a status change goes through osTicket's status workflow, which
+     *    checks the ticket as it will be (a new help topic counts) and saves
+     *    it together with the fields; without a status change the fields
+     *    are saved once
+     * 3. priority, an answer of the ticket form
+     * 4. internal note, a thread entry
+     *
+     * What can still fail after the checks is a database error; the steps
+     * before it stay applied.
+     *
      * @param string $ticketNumber Ticket number
      * @param array $data Update data
      * @param bool $skipPermissionCheck Skip permission check (internal calls only)
@@ -335,22 +352,49 @@ class ExtendedTicketApiController extends TicketApiController {
      */
     public function update(string $ticketNumber, array $data, bool $skipPermissionCheck = false): Ticket
     {
-        // API key validation with permission check (unless skipped for internal calls)
+        $key = null;
         if (!$skipPermissionCheck) {
             $key = $this->requireKey();
-
-            // Check for UPDATE permission using PermissionChecker
             $this->permissionChecker->require($key, Permission::UpdateTickets, 'update tickets');
         }
 
-        // Lookup ticket by number
         $ticket = Ticket::lookupByNumber($ticketNumber);
         if (!$ticket) {
             throw new NotFoundException('Ticket not found');
         }
 
-        // Validate every requested change first, so a rejected field leaves
-        // the ticket untouched
+        $changes = $this->checkUpdate($ticket, $data, $key);
+
+        $fieldsChanged = $this->setTicketFields($ticket, $changes);
+        if ($changes['statusId'] !== null) {
+            $this->requireStatusAllowed($ticket, $changes['statusId']);
+            $this->applyStatus($ticket, $changes['statusId']);
+            $this->keepRequestedAgent($ticket, $changes['staffId']);
+        } elseif ($fieldsChanged && !$ticket->save()) {
+            throw new RuntimeException('Failed to save ticket ' . $ticket->getNumber());
+        }
+        if ($changes['priorityForm'] !== null) {
+            $this->setTicketPriority($ticket, $changes['priorityForm'], $changes['priorityId']);
+        }
+        if ($changes['note'] !== null) {
+            $this->postInternalNote($ticket, $changes['note'], $data);
+        }
+
+        return $ticket;
+    }
+
+    /**
+     * Check every requested change against the ticket, without changing it
+     *
+     * @param API|null $key The API key; null skips the permission checks
+     * @return array{deptId: ?int, topicId: ?int, parentId: ?int, statusId: ?int,
+     *     slaId: ?int, priorityId: ?int, priorityForm: ?object, staffId: ?int,
+     *     updateDueDate: bool, dueDate: ?string, note: ?array{text: string, format: string}}
+     *     The changes to apply; null (false) for what stays as it is
+     * @throws ApiException If a value is invalid or not allowed
+     */
+    private function checkUpdate(Ticket $ticket, array $data, ?API $key): array
+    {
         $deptId = isset($data['departmentId'])
             ? $this->validator->validateDepartmentId($data['departmentId'])
             : null;
@@ -362,7 +406,7 @@ class ExtendedTicketApiController extends TicketApiController {
         // User provides ticket NUMBER, we convert to internal ID
         $parentId = null;
         if (isset($data['parentTicketNumber'])) {
-            if (!$skipPermissionCheck) {
+            if ($key !== null) {
                 $this->requireSubticketPermissionForParent($key);
             }
             $parentId = $this->validator->validateParentTicketId($data['parentTicketNumber']);
@@ -371,6 +415,9 @@ class ExtendedTicketApiController extends TicketApiController {
         $statusId = isset($data['statusId'])
             ? $this->validator->validateStatusId($data['statusId'])
             : null;
+        if ($statusId !== null && $ticket->getStatusId() == $statusId) {
+            $statusId = null;
+        }
 
         $slaId = isset($data['slaId'])
             ? $this->validator->validateSlaId($data['slaId'])
@@ -382,6 +429,10 @@ class ExtendedTicketApiController extends TicketApiController {
         $priorityId = $priorityInput !== null
             ? $this->validator->validatePriorityId($priorityInput)
             : null;
+        $priorityForm = null;
+        if ($priorityId !== null && (int)$ticket->getPriorityId() !== $priorityId) {
+            $priorityForm = $this->priorityForm($ticket);
+        }
 
         // The agent needs access to the department the ticket ends up in
         $staffId = isset($data['staffId'])
@@ -389,7 +440,7 @@ class ExtendedTicketApiController extends TicketApiController {
             : null;
 
         $updateDueDate = array_key_exists('dueDate', $data);
-        $validatedDueDate = $updateDueDate
+        $dueDate = $updateDueDate
             ? $this->validator->validateDueDate($data['dueDate'])
             : null;
 
@@ -405,91 +456,183 @@ class ExtendedTicketApiController extends TicketApiController {
             $noteFormat = $this->validator->validateFormat($data['noteFormat']);
         }
 
-        // Apply the validated changes
+        return [
+            'deptId' => $deptId,
+            'topicId' => $topicId,
+            'parentId' => $parentId,
+            'statusId' => $statusId,
+            'slaId' => $slaId,
+            'priorityId' => $priorityId,
+            'priorityForm' => $priorityForm,
+            'staffId' => $staffId,
+            'updateDueDate' => $updateDueDate,
+            'dueDate' => $dueDate,
+            'note' => $note !== null && trim($note) !== ''
+                ? ['text' => $note, 'format' => $noteFormat]
+                : null,
+        ];
+    }
 
-        if ($deptId !== null && $ticket->getDeptId() != $deptId) {
-            $ticket->setDeptId($deptId);
+    /**
+     * Reject a status osTicket would refuse to set
+     *
+     * osTicket refuses to close a ticket with open tasks, missing required
+     * fields or (if so configured) without help topic, with a message of
+     * its own. That check runs here on the ticket with the requested fields
+     * set but not saved, so the request is rejected as a whole and a help
+     * topic sent along counts.
+     *
+     * @throws ValidationException If the ticket cannot be closed
+     */
+    private function requireStatusAllowed(Ticket $ticket, int $statusId): void
+    {
+        $status = TicketStatus::lookup($statusId);
+        if (!$status || $status->getState() !== 'closed') {
+            return;
         }
 
-        if ($topicId !== null && $ticket->getTopicId() != $topicId) {
-            // Direct DB update via ht array (topic_id field)
-            $ticket->ht['topic_id'] = $topicId;
-            $ticket->save();
+        $closeable = $ticket->isCloseable();
+        if ($closeable !== true) {
+            throw new ValidationException(is_string($closeable) && $closeable !== ''
+                ? $closeable
+                : 'This ticket cannot be closed');
+        }
+    }
+
+    /**
+     * Change the status through osTicket's status workflow
+     *
+     * setStatus() saves the ticket, including the fields set before, and
+     * logs the change. If osTicket refuses the status after all, nothing
+     * has been saved.
+     *
+     * @throws ValidationException If osTicket refuses the status
+     */
+    private function applyStatus(Ticket $ticket, ?int $statusId): void
+    {
+        if ($statusId === null) {
+            return;
+        }
+
+        $errors = [];
+        if (!$ticket->setStatus($statusId, '', $errors)) {
+            throw new ValidationException(
+                (string)($errors['err'] ?? 'The status could not be changed')
+            );
+        }
+    }
+
+    /**
+     * Reopening a ticket can assign an agent; an agent given in the request
+     * wins, as it did before
+     *
+     * @throws RuntimeException If the ticket cannot be saved
+     */
+    private function keepRequestedAgent(Ticket $ticket, ?int $staffId): void
+    {
+        if ($staffId === null || $ticket->getStaffId() == $staffId) {
+            return;
+        }
+        $ticket->staff_id = $staffId;
+        if (!$ticket->save()) {
+            throw new RuntimeException('Failed to save ticket ' . $ticket->getNumber());
+        }
+    }
+
+    /**
+     * Set the ticket's own fields, without saving them
+     *
+     * The fields are set through the model, as osTicket's setters do, so
+     * the ORM saves exactly the changed columns with the next save().
+     * osTicket's setDeptId(), setSLAId() and setStaffId() would each save
+     * on their own.
+     *
+     * @param array $changes Result of checkUpdate()
+     * @return bool Whether a field changed
+     */
+    private function setTicketFields(Ticket $ticket, array $changes): bool
+    {
+        $changed = false;
+
+        if ($changes['deptId'] !== null && $ticket->getDeptId() != $changes['deptId']) {
+            $ticket->dept_id = $changes['deptId'];
+            $changed = true;
+        }
+
+        if ($changes['topicId'] !== null && $ticket->getTopicId() != $changes['topicId']) {
+            $ticket->topic_id = $changes['topicId'];
+            $changed = true;
         }
 
         // Set as subticket unless already a child of this parent
-        if ($parentId !== null && $ticket->getPid() != $parentId) {
-            if (method_exists($ticket, 'setPid')) {
-                $ticket->setPid($parentId);
-                $ticket->save();
-            }
+        if ($changes['parentId'] !== null && $ticket->getPid() != $changes['parentId']
+            && method_exists($ticket, 'setPid')
+        ) {
+            $ticket->setPid($changes['parentId']);
+            $changed = true;
         }
 
-        if ($statusId !== null && $ticket->getStatusId() != $statusId) {
-            $ticket->setStatus($statusId);
+        if ($changes['slaId'] !== null && $ticket->getSLAId() != $changes['slaId']) {
+            $ticket->sla_id = $changes['slaId'];
+            $changed = true;
         }
 
-        if ($slaId !== null && $ticket->getSLAId() != $slaId) {
-            $ticket->setSLAId($slaId);
+        if ($changes['staffId'] !== null && $ticket->getStaffId() != $changes['staffId']) {
+            $ticket->staff_id = $changes['staffId'];
+            $changed = true;
         }
 
-        if ($priorityId !== null && (int)$ticket->getPriorityId() !== $priorityId) {
-            $this->setTicketPriority($ticket, $priorityId);
-        }
-
-        if ($staffId !== null && $ticket->getStaffId() != $staffId) {
-            $ticket->setStaffId($staffId);
-        }
-
-        // Only update if different (normalize both for comparison)
-        if ($updateDueDate && $validatedDueDate !== $ticket->getDueDate()) {
-            // osTicket uses VerySimpleModel ORM - must set as property, not via ht array
-            // Setting $ticket->duedate marks it as "dirty" for save()
-            $ticket->duedate = $validatedDueDate;
+        if ($changes['updateDueDate'] && $changes['dueDate'] !== $ticket->getDueDate()) {
+            $ticket->duedate = $changes['dueDate'];
 
             // Clear overdue flag if setting a future due date
-            if ($validatedDueDate !== null && $ticket->isOverdue()) {
-                $dueDateTimestamp = strtotime($validatedDueDate);
-                if ($dueDateTimestamp > time()) {
-                    $ticket->clearOverdue(false);
-                }
+            if ($changes['dueDate'] !== null && $ticket->isOverdue()
+                && strtotime($changes['dueDate']) > time()
+            ) {
+                $ticket->clearOverdue(false);
             }
-
-            $ticket->save();
+            $changed = true;
         }
 
-        // Post internal note if provided (internal staff note)
-        if ($note !== null && trim($note) !== '') {
+        return $changed;
+    }
+
+    /**
+     * Post an internal note
+     *
+     * The Markdown Support plugin reads the format and text of the note
+     * from $_POST when the thread entry is created; both are set for the
+     * duration of postNote() and the request's own values restored
+     * afterwards, also when postNote() fails.
+     *
+     * @param array{text: string, format: string} $note
+     * @param array $data The update request, for title and attachments
+     * @throws ValidationException If osTicket rejects the note
+     */
+    private function postInternalNote(Ticket $ticket, array $note, array $data): void
+    {
+        $noteVars = [
+            'note' => $note['text'],
+            'title' => $data['noteTitle'] ?? 'API Update',
+            'format' => $note['format'],
+            'poster' => 'API',
+            'staffId' => 0,  // System/API
+        ];
+        if (!empty($data['attachments']) && is_array($data['attachments'])) {
+            $noteVars['attachments'] = self::normalizeAttachments($data['attachments']);
+        }
+
+        $previousPost = $_POST;
+        $_POST['format'] = $note['format'];
+        $_POST['note'] = $note['text'];
+        try {
             $errors = [];
-
-            $format = $noteFormat;
-
-            // CRITICAL: Set $_POST['format'] so Markdown-Support Plugin can intercept
-            // The plugin listens to 'threadentry.created' signal and checks $_POST['format']
-            $_POST['format'] = $format;
-            $_POST['note'] = $data['note'];  // Also set note for newline restoration
-
-            $noteVars = [
-                'note' => $data['note'],
-                'title' => $data['noteTitle'] ?? 'API Update',
-                'format' => $format,
-                'poster' => 'API',
-                'staffId' => 0  // System/API
-            ];
-
-            if (!empty($data['attachments']) && is_array($data['attachments'])) {
-                $noteVars['attachments'] = self::normalizeAttachments($data['attachments']);
-            }
-
             if (!$ticket->postNote($noteVars, $errors, false, false)) {
                 throw new ValidationException('Failed to post note: ' . implode(', ', $errors));
             }
-
-            // Clean up $_POST after note creation
-            unset($_POST['format'], $_POST['note']);
+        } finally {
+            $_POST = $previousPost;
         }
-
-        return $ticket;
     }
 
     /**
@@ -508,29 +651,42 @@ class ExtendedTicketApiController extends TicketApiController {
     }
 
     /**
-     * Set the ticket priority.
+     * The ticket form entry that holds the priority
      *
-     * osTicket has no Ticket::setPriority(). The priority is the answer to the
-     * built-in "priority" field of the ticket form, so it is written the same
-     * way core does it on ticket creation: setAnswer() on the form entry, then
-     * save(), which also refreshes the ticket__cdata search view.
+     * osTicket has no Ticket::setPriority(). The priority is the answer to
+     * the built-in "priority" field of the ticket form.
      *
+     * @return object The form entry (DynamicFormEntry)
      * @throws ValidationException If the ticket has no priority field
      */
-    private function setTicketPriority(Ticket $ticket, int $priorityId): bool
+    private function priorityForm(Ticket $ticket): object
     {
         foreach (DynamicFormEntry::forTicket($ticket->getId()) as $form) {
-            if (!$form->getAnswer('priority')) {
-                continue;
+            if ($form->getAnswer('priority')) {
+                return $form;
             }
-            $form->setAnswer('priority', null, $priorityId);
-            $saved = (bool)$form->save();
-            $ticket->loadDynamicData(true);
-
-            return $saved;
         }
 
         throw new ValidationException('Ticket has no priority field');
+    }
+
+    /**
+     * Set the ticket priority
+     *
+     * Written the same way core does it on ticket creation: setAnswer() on
+     * the form entry, then save(), which also refreshes the ticket__cdata
+     * search view.
+     *
+     * @param object $form The form entry from priorityForm()
+     * @throws RuntimeException If the form entry cannot be saved
+     */
+    private function setTicketPriority(Ticket $ticket, object $form, int $priorityId): void
+    {
+        $form->setAnswer('priority', null, $priorityId);
+        if (!$form->save()) {
+            throw new RuntimeException('Failed to save the priority of ticket ' . $ticket->getNumber());
+        }
+        $ticket->loadDynamicData(true);
     }
 
     // =========================================================================

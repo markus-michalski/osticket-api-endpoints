@@ -211,14 +211,47 @@ if (!class_exists('Ticket')) {
         private $customData;
         public $ht = [];
 
+        /** Columns changed through __set since the last save(), as in the ORM */
+        public array $dirty = [];
+        /** @var list<list<string>> The dirty columns of every save() */
+        public array $saves = [];
+        /** Error setStatus() reports instead of changing the status, as core does */
+        public ?string $refuseStatus = null;
+        /** What isCloseable() answers: true, or core's warning; a Closure gets the ticket */
+        public $closeable = true;
+        /** Throwable postNote() throws */
+        public ?Throwable $noteFailure = null;
+        /** $_POST as postNote() saw it */
+        public ?array $postDuringNote = null;
+
+        /** ORM column names and the stub property that holds them */
+        private const COLUMNS = [
+            'dept_id' => 'deptId',
+            'topic_id' => 'topicId',
+            'sla_id' => 'slaId',
+            'staff_id' => 'staffId',
+            'ticket_pid' => 'pid',
+            'duedate' => 'duedate',
+        ];
+
         /**
          * Magic setter to emulate VerySimpleModel ORM behavior
-         * Allows setting private properties like $ticket->duedate = $value
+         * Allows setting private properties like $ticket->duedate = $value;
+         * a column changed this way is dirty until the next save(), as in
+         * the ORM (writing to $ht directly marks nothing)
          */
         public function __set($name, $value) {
-            if (property_exists($this, $name)) {
-                $this->$name = $value;
+            $property = self::COLUMNS[$name] ?? $name;
+            if (property_exists($this, $property)) {
+                if (isset(self::COLUMNS[$name]) && $this->$property != $value) {
+                    $this->dirty[$name] = true;
+                }
+                $this->$property = $value;
             }
+        }
+
+        public function isCloseable() {
+            return $this->closeable instanceof Closure ? ($this->closeable)($this) : $this->closeable;
         }
 
         /**
@@ -336,7 +369,8 @@ if (!class_exists('Ticket')) {
         }
 
         public function setPid($pid) {
-            $this->pid = $pid;
+            // Core sets ticket_pid without saving
+            $this->__set('ticket_pid', $pid);
             return true;
         }
 
@@ -349,8 +383,14 @@ if (!class_exists('Ticket')) {
             return [];
         }
 
-        public function setStatus($statusId) {
+        public function setStatus($statusId, $comments = '', &$errors = []) {
+            if ($this->refuseStatus !== null) {
+                $errors['err'] = $this->refuseStatus;
+                return false;
+            }
+            // Core saves the ticket with the new status
             $this->statusId = $statusId;
+            $this->save();
             return true;
         }
 
@@ -370,6 +410,8 @@ if (!class_exists('Ticket')) {
         }
 
         public function save() {
+            $this->saves[] = array_keys($this->dirty);
+            $this->dirty = [];
             // Sync ht array changes to properties (for ExtendedTicketApiController updates)
             if (isset($this->ht['topic_id'])) {
                 $this->topicId = $this->ht['topic_id'];
@@ -429,6 +471,10 @@ if (!class_exists('Ticket')) {
         public $lastNoteAttachments = null;
 
         public function postNote($vars, &$errors, $poster = false, $alert = true) {
+            $this->postDuringNote = $_POST;
+            if ($this->noteFailure !== null) {
+                throw $this->noteFailure;
+            }
             $this->noteWasPosted = true;
             $this->lastNoteContent = $vars['note'] ?? null;
             $this->lastNoteTitle = $vars['title'] ?? 'API Update';

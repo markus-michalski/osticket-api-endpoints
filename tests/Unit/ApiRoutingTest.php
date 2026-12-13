@@ -57,6 +57,21 @@ class RoutingTestPlugin extends ApiEndpointsPlugin
  * missing optional trailing groups.
  */
 #[CoversClass(ApiEndpointsPlugin::class)]
+/**
+ * A plugin whose route setup fails
+ */
+class FailingRoutesPlugin extends ApiEndpointsPlugin
+{
+    public function __construct()
+    {
+    }
+
+    protected function createEndpointHandlers(): object
+    {
+        throw new RuntimeException('route setup failed');
+    }
+}
+
 #[CoversClass(ApiEndpointRoutes::class)]
 #[CoversClass(ApiEndpointHandlers::class)]
 class ApiRoutingTest extends TestCase
@@ -168,6 +183,31 @@ class ApiRoutingTest extends TestCase
     private function formatOf(string $path): string
     {
         return preg_match('/\.(json|xml)$/', $path, $m) ? $m[1] : 'json';
+    }
+
+    /**
+     * The api signal runs for every API request, osTicket's own endpoints
+     * included; a failure of the plugin must not break them
+     */
+    #[Test]
+    public function aFailingRouteSetupLeavesOsTicketsRoutesWorking(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $dispatcher = $this->coreDispatcher();
+        $log = tempnam(sys_get_temp_dir(), 'log');
+        $previousLog = (string)ini_get('error_log');
+        ini_set('error_log', $log);
+        try {
+            (new FailingRoutesPlugin())->onApiRequest($dispatcher);
+        } finally {
+            ini_set('error_log', $previousLog);
+        }
+
+        $dispatcher->resolve('/tickets.json');
+
+        $this->assertSame(['create:json'], $this->coreCalls);
+        $this->assertStringContainsString('route setup failed', (string)file_get_contents($log));
+        unlink($log);
     }
 
     #[Test]
