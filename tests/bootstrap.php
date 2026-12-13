@@ -1003,6 +1003,7 @@ if (!class_exists('Http')) {
         public static function response($code, $content = false, $contentType = 'text/html', $charset = 'UTF-8') {
             self::$lastResponse = [
                 'code' => $code,
+                'statusLine' => self::header_code_verbose($code),
                 'content' => $content,
                 'contentType' => $contentType,
                 'charset' => $charset,
@@ -1013,9 +1014,21 @@ if (!class_exists('Http')) {
             }
         }
 
+        /**
+         * Status text as osTicket 1.18.5 sends it (include/class.http.php):
+         * a code it has no text for goes out as 500.
+         */
         public static function header_code_verbose($code) {
-            $map = [200 => '200 OK', 400 => '400 Bad Request', 404 => '404 Not Found', 500 => '500 Internal Server Error'];
-            return $map[$code] ?? "$code";
+            $map = [
+                200 => '200 OK', 201 => '201 Created', 204 => '204 No Content',
+                205 => '205 Reset Content', 400 => '400 Bad Request',
+                401 => '401 Unauthorized', 403 => '403 Forbidden', 404 => '404 Not Found',
+                405 => '405 Method Not Allowed', 413 => '413 Payload Too Large',
+                415 => '415 Unsupported Media Type',
+                416 => '416 Requested Range Not Satisfiable', 418 => "418 I'm a teapot",
+                422 => '422 Unprocessable Entity', 429 => '429 Too Many Requests',
+            ];
+            return $map[$code] ?? '500 Internal Server Error';
         }
 
         public static function reset() {
@@ -1088,6 +1101,7 @@ spl_autoload_register(function ($class) {
 
 // Load test fixtures
 require_once __DIR__ . '/fixtures/SubticketTestDataFactory.php';
+require_once __DIR__ . '/fixtures/OsTicketDispatcher.php';
 
 // Load controller classes
 require_once __DIR__ . '/../controllers/ExtendedTicketApiController.php';

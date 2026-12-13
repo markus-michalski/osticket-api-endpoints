@@ -11,15 +11,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Changed
+- **BREAKING:** All endpoints are now routes of osTicket's API dispatcher (`api/http.php`) instead of scripts copied into osTicket's `/api/` directory, so their URLs changed. The old script URLs are no longer supported; a script copy that could not be removed answers `404` with a pointer to the new URLs. New URLs (`.json` or `.xml`; for search, stats and statuses the extension is optional): (#17)
+
+  | Old | New |
+  |---|---|
+  | `GET /api/tickets-get.php/{number}.json` | `GET /api/tickets/{number}.json` |
+  | `PATCH`/`PUT /api/tickets-update.php/{number}.json` | `PATCH`/`PUT /api/tickets/{number}.json` |
+  | `DELETE /api/tickets-delete.php/{number}.json` | `DELETE /api/tickets/{number}.json` |
+  | `GET /api/tickets-search.php?query=…` | `GET /api/tickets/search.json?query=…` |
+  | `GET /api/tickets-stats.php` | `GET /api/tickets/stats.json` |
+  | `GET /api/tickets-statuses.php` | `GET /api/tickets/statuses.json` |
+  | `GET /api/tickets-attachment-download.php/{fileId}.json` | `GET /api/tickets/attachments/{fileId}.json` |
+  | `GET /api/tickets-subtickets-list.php/{number}.json` | `GET /api/tickets/{number}/subtickets.json` |
+  | `POST /api/tickets-subtickets-create.php/{number}.json` | `POST /api/tickets/{number}/subtickets.json` |
+  | `GET /api/tickets-subtickets-parent.php/{number}.json` | `GET /api/tickets/{number}/parent.json` |
+  | `DELETE /api/tickets-subtickets-unlink.php/{number}.json` | `DELETE /api/tickets/{number}/parent.json` |
+
+  Request bodies, permissions and successful responses are unchanged. Errors of the update endpoint are now JSON like those of every other endpoint (`{"error":true,"message":…}`, with the original `4xx` status) and no longer `text/plain`. Clients that cannot send `PATCH`, `PUT` or `DELETE` can send `POST` with the form field `_method`. While the plugin or its "Enable API Endpoints" setting is off, these URLs answer osTicket's own `400 URL not supported` instead of `404 Not found`.
+- The plugin needs no rewrite rules of its own and writes nothing outside its own directory any more; on upgrade it only removes the scripts and rewrite rules earlier versions put into `/api/`. The web server must send every `/api/tickets…` request to osTicket's `api/http.php`: on Apache, osTicket's own `api/.htaccess` does that. On Nginx, a rule that only matches `/api/tickets.json` must be widened to `/api/tickets…`; the old script URLs were real files and did not need it. The plugin also works from a folder with another name than `api-endpoints`, for example a git clone. (#17)
+- A response that cannot be encoded as JSON (for example invalid UTF-8 in a ticket field) returns `500 Internal server error` instead of `400 Request could not be processed`. (#17)
 - **BREAKING:** Ticket get, delete and `parentTicketNumber` on ticket creation no longer accept an internal ticket ID. Pass the ticket number; an internal ID or unknown number now returns 404. Before, a number that was not found was retried as an internal ID (see Fixed). (#19)
 
 ### Deprecated
 - Nothing yet
 
 ### Removed
-- Nothing yet
+- The endpoint scripts in `api/` and `htaccess.template`. On upgrade the plugin removes the scripts it copied into osTicket's `/api/` in earlier versions (including those of v1.0.0) and its rewrite block from `/api/.htaccess`; other files and rules there stay untouched. To go back to an earlier version afterwards, delete and install the plugin again (or clear its "Installed Version" setting) so that version deploys its scripts again. (#17)
 
 ### Fixed
+- A JSON request body that is not an object or array (for example `123`) is answered with `400` instead of a server error. (#17)
+- `PATCH`/`PUT /tickets/{number}.json` through osTicket's API dispatcher never matched: the route was registered with two methods at once, which osTicket's dispatcher does not support. Updates only worked through the old script URL. (#17)
+- The upgrade check read `plugin.php` on every request and stored the new version even when the upgrade failed. It now uses the plugin info osTicket has already loaded and stores the version only once the API key columns are in place; a failed upgrade is retried at most every five minutes, not on every request. Old files in `/api/` that cannot be removed are written to the server log for removal by hand. (#17)
+- The cleanup of old files deleted every `api/tickets-*.php`, including files the plugin did not write, and found the end of its `.htaccess` block only by a hard-coded last rule. It now removes only the scripts it shipped and its own rewrite block. (#17)
 - Ticket update ignored the priority. `openapi.yaml` documented a `priority` field, but `update()` had no branch for it, so the request succeeded and the priority stayed unchanged. The update now accepts `priorityId` (name or ID, e.g. `High` or `4`) and `priority` as alias, writes it through the ticket form like osTicket core does, and refreshes the search view. Unknown names return 404, a ticket form without priority field returns 400.
 - `POST /tickets.xml` ignored the XML request body. The plugin takes over this route from osTicket core but only parsed JSON bodies, so ticket creation via XML failed with validation errors. The body is now parsed with osTicket's own parser for the requested format (JSON or XML), so a JSON body is parsed even without a JSON content type (unless it is sent as form-encoded or multipart, which `curl -d` does by default), and osTicket core validates the request (including attachments) as on its own route, without logging the plugin's own parameters as unexpected data. Form-encoded and multipart posts are still read as before; `email` is unchanged. (#18)
 - An unknown ticket number fell back to the internal ticket ID. Get, delete and the parent lookup (`parentTicketNumber`) retried a number that was not found as an internal ID, so a mistyped or deleted number such as `123` could read, delete or become the parent of an unrelated ticket. Lookups now go by ticket number only; an unknown number returns 404. This is a breaking change for clients that pass internal IDs (see Changed). (#19)

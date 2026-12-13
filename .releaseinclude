@@ -5,7 +5,6 @@
 plugin.php
 class.ApiEndpointsPlugin.php
 config.php
-htaccess.template
 
 # Controllers
 controllers/
@@ -14,26 +13,10 @@ controllers/SubticketApiController.php
 
 # Libraries
 lib/
-lib/XmlHelper.php
 
 # Assets
 assets/
 assets/admin-apikey-extension.js
-
-# API files (legacy endpoints)
-api/
-api/tickets-get.php
-api/tickets-search.php
-api/tickets-update.php
-api/tickets-delete.php
-api/tickets-stats.php
-api/tickets-statuses.php
-
-# API files (subticket endpoints)
-api/tickets-subtickets-create.php
-api/tickets-subtickets-list.php
-api/tickets-subtickets-parent.php
-api/tickets-subtickets-unlink.php
 
 # Documentation
 README.md

@@ -5,13 +5,13 @@ use PHPUnit\Framework\TestCase;
 /**
  * RED Phase: POST Create Subticket Link Endpoint Tests
  *
- * Tests für POST /api/tickets-subtickets-create.php
+ * Tests für POST /api/tickets/{parentNumber}/subtickets.json
  *
  * EXPECTATION: ALL TESTS MUST FAIL (RED PHASE)
  * Implementation kommt in GREEN Phase
  *
  * API-Spec:
- * - POST /api/tickets-subtickets-create.php
+ * - POST /api/tickets/{parentNumber}/subtickets.json
  * - Body: {"parent_id": 100, "child_id": 200}
  * - Creates parent-child relationship between tickets
  * - Requires can_manage_subtickets permission

@@ -45,11 +45,11 @@ enum Permission: string
     {
         return match ($this) {
             self::CreateTickets => 'POST /tickets',
-            self::UpdateTickets => 'PATCH /tickets/:id',
+            self::UpdateTickets => 'PATCH/PUT /tickets/:number',
             self::ReadTickets => 'GET /tickets/:number',
             self::SearchTickets => 'GET /tickets/search',
             self::DeleteTickets => 'DELETE /tickets/:number',
-            self::ReadStats => 'GET /tickets-stats',
+            self::ReadStats => 'GET /tickets/stats',
             self::ManageSubtickets => 'Subticket Operations',
         };
     }

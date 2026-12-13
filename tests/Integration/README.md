@@ -2,7 +2,7 @@
 
 Diese Integration Tests decken die beiden neuen API Endpoints ab:
 
-## 1. GET /api/tickets-get.php/{number}.json
+## 1. GET /api/tickets/{number}.json
 
 **Test-Datei:** `GetTicketEndpointTest.php`
 
@@ -24,7 +24,7 @@ Diese Integration Tests decken die beiden neuen API Endpoints ab:
 - Falscher Lookup (lookup() statt lookupByNumber())
 - Non-existent getFormat() call auf ThreadEntry
 
-## 2. PATCH/PUT /api/tickets-update.php/{number}.json
+## 2. PATCH/PUT /api/tickets/{number}.json
 
 **Test-Datei:** `UpdateTicketEndpointTest.php`
 

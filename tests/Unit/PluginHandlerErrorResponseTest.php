@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The ticket create and update routes of the plugin answer internal errors
- * with a generic message, like the endpoint scripts do.
+ * The ticket create route of the plugin answers internal errors with a
+ * generic message, like the other endpoints do.
  */
 #[CoversClass(ApiEndpointsPlugin::class)]
 #[CoversClass(ApiBootstrap::class)]
@@ -66,21 +66,6 @@ class PluginHandlerErrorResponseTest extends TestCase
         };
     }
 
-    private function ticketFailingWith(Throwable $failure): Ticket
-    {
-        return new class(['id' => 10, 'number' => '100010'], $failure) extends Ticket {
-            public function __construct(array $data, private Throwable $failure)
-            {
-                parent::__construct($data);
-            }
-
-            public function getDeptId()
-            {
-                throw $this->failure;
-            }
-        };
-    }
-
     private function assertGenericResponse(Throwable $failure): void
     {
         $expectedCode = $failure instanceof Error ? 500 : $failure->getCode();
@@ -104,20 +89,6 @@ class PluginHandlerErrorResponseTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider('internalFailures')]
-    public function updateAnswersInternalFailuresGenerically(Throwable $failure): void
-    {
-        API::$mockData['test-key'] = new API(['key' => 'test-key', 'can_update_tickets' => true]);
-        Dept::$mockData[1] = new Dept(['id' => 1, 'name' => 'Support']);
-        Ticket::$mockDataByNumber['100010'] = $this->ticketFailingWith($failure);
-        $_POST = ['departmentId' => 1];
-
-        (new ApiEndpointsPlugin())->handleTicketUpdate('100010', 'json');
-
-        $this->assertGenericResponse($failure);
-    }
-
-    #[Test]
     public function createKeepsClientErrorMessages(): void
     {
         API::$mockData['test-key'] = new API(['key' => 'test-key', 'permissions' => ['can_create_tickets' => true]]);
@@ -127,17 +98,5 @@ class PluginHandlerErrorResponseTest extends TestCase
 
         $this->assertSame(400, Http::$lastResponse['code']);
         $this->assertSame('Department not found', Http::$lastResponse['content']);
-    }
-
-    #[Test]
-    public function updateKeepsClientErrorMessages(): void
-    {
-        API::$mockData['test-key'] = new API(['key' => 'test-key', 'can_update_tickets' => true]);
-        $_POST = ['departmentId' => 1];
-
-        (new ApiEndpointsPlugin())->handleTicketUpdate('999999', 'json');
-
-        $this->assertSame(404, Http::$lastResponse['code']);
-        $this->assertSame('Ticket not found', Http::$lastResponse['content']);
     }
 }

@@ -5,13 +5,13 @@ use PHPUnit\Framework\TestCase;
 /**
  * RED Phase: GET Parent Ticket Endpoint Tests
  *
- * Tests für GET /api/tickets-subtickets-parent.php/{childId}.json
+ * Tests für GET /api/tickets/{childNumber}/parent.json
  *
  * EXPECTATION: ALL TESTS MUST FAIL (RED PHASE)
  * Implementation kommt in GREEN Phase
  *
  * API-Spec:
- * - GET /api/tickets-subtickets-parent.php/{childId}.json
+ * - GET /api/tickets/{childNumber}/parent.json
  * - Returns parent ticket data or null if no parent
  * - Requires can_manage_subtickets permission
  * - Requires Subticket plugin available

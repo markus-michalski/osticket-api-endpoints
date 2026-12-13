@@ -1,151 +1,64 @@
 <?php
 /**
- * API Bootstrap Helper
+ * API response helper
  *
- * Centralizes common boilerplate code shared across all API endpoint files.
- * Reduces code duplication and ensures consistent error handling.
+ * Shared by the endpoint handlers behind the api dispatcher routes
+ * (ApiEndpointHandlers): request body and query parsing, success responses
+ * in JSON, XML or plain text, and error responses.
  *
  * Usage:
- *   require_once __DIR__ . '/../lib/ApiBootstrap.php';
- *   $bootstrap = ApiBootstrap::initialize();
- *
- *   // Parse path info
- *   $params = $bootstrap->parsePathInfo('#^/(?P<number>[^/.]+)\.(?P<format>json|xml)$#');
- *
- *   // Get controller
- *   $controller = $bootstrap->getController();
- *
- *   // Execute with error handling
- *   $bootstrap->execute(function() use ($controller, $params) {
- *       return $controller->getTicket($params['number']);
+ *   ApiBootstrap::forFormat($format)->execute(function () use ($controller, $number) {
+ *       return $controller->getTicket($number);
  *   });
  */
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/XmlHelper.php';
+
 class ApiBootstrap
 {
-    private const PLUGIN_PATH = 'plugins/api-endpoints/';
     private const MAX_JSON_DEPTH = 512;
 
     private string $format = 'json';
-    private ?array $pathParams = null;
 
     /**
-     * Initialize API bootstrap
+     * @param string $format Response format (json or xml)
+     */
+    public function __construct(string $format = 'json')
+    {
+        $this->format = $format;
+    }
+
+    /**
+     * Helper for a response in the given format
      *
-     * Performs common initialization:
-     * - Loads osTicket bootstrap (if not already loaded)
-     * - Validates INCLUDE_DIR
-     * - Loads required classes
-     *
-     * IMPORTANT: The calling API file MUST load main.inc.php BEFORE calling this method!
-     * This is because main.inc.php must be loaded relative to the API file location,
-     * not relative to this bootstrap file.
-     *
+     * @param string $format Response format (json or xml)
      * @return self
-     * @throws RuntimeException If initialization fails
      */
-    public static function initialize(): self
+    public static function forFormat(string $format): self
     {
-        // INCLUDE_DIR should already be defined by main.inc.php loaded in the API file
-        // If not defined, the API file didn't load main.inc.php correctly
-
-        if (!defined('INCLUDE_DIR')) {
-            self::sendErrorResponse(500, 'Fatal Error: Cannot access API outside of osTicket');
-        }
-
-        if (!self::isPluginEnabled()) {
-            self::sendErrorResponse(404, 'Not found');
-        }
-
-        // Load core classes
-        require_once INCLUDE_DIR . 'class.api.php';
-        require_once INCLUDE_DIR . 'class.ticket.php';
-
-        // Load plugin classes
-        $pluginPath = INCLUDE_DIR . self::PLUGIN_PATH;
-
-        if (!file_exists($pluginPath . 'controllers/ExtendedTicketApiController.php')) {
-            self::sendErrorResponse(500, 'API Endpoints Plugin not properly installed');
-        }
-
-        require_once $pluginPath . 'controllers/ExtendedTicketApiController.php';
-
-        if (file_exists($pluginPath . 'lib/XmlHelper.php')) {
-            require_once $pluginPath . 'lib/XmlHelper.php';
-        }
-
-        return new self();
+        return new self($format);
     }
 
     /**
-     * Whether the plugin is active and its endpoints are enabled
+     * Entry point of the endpoint scripts that earlier versions copied into
+     * osTicket's /api/ directory
      *
-     * osTicket bootstraps only active plugin instances, and
-     * ApiEndpointsPlugin::bootstrap() caches the instance config. Without
-     * that cache (plugin inactive, disabled or not installed) the endpoint
-     * scripts must not run.
+     * Every endpoint is now a route of osTicket's api dispatcher. A script
+     * left behind (for example because /api/ was not writable during the
+     * upgrade) must not serve requests any more; it answers 404 with a
+     * pointer to the new URLs. 404 and not 410: osTicket's Http::response()
+     * sends every status code it has no text for, 410 included, as 500.
      *
-     * @return bool
+     * @return never
      */
-    public static function isPluginEnabled(): bool
+    public static function initialize(): never
     {
-        if (!class_exists('ApiEndpointsPlugin', false)) {
-            return false;
-        }
-
-        $config = ApiEndpointsPlugin::$cached_config;
-
-        return is_array($config) && !empty($config['enabled']);
-    }
-
-    /**
-     * Parse path info using regex pattern
-     *
-     * @param string $pattern Regex pattern with named groups
-     * @param string|null $errorMessage Custom error message for invalid URL
-     * @return array<string, string> Matched parameters
-     * @throws InvalidArgumentException If path doesn't match pattern
-     */
-    public function parsePathInfo(string $pattern, ?string $errorMessage = null): array
-    {
-        $pathInfo = Osticket::get_path_info() ?? '';
-
-        if (!preg_match($pattern, $pathInfo, $matches)) {
-            $message = $errorMessage ?? 'Invalid URL format';
-            self::sendErrorResponse(400, $message);
-        }
-
-        // Extract format if present
-        if (isset($matches['format'])) {
-            $this->format = $matches['format'];
-        }
-
-        // Store and return named parameters only
-        $this->pathParams = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
-
-        return $this->pathParams;
-    }
-
-    /**
-     * Validate HTTP method
-     *
-     * @param string|array<string> $allowedMethods Single method or array of methods
-     * @return string The actual request method
-     */
-    public function requireMethod(string|array $allowedMethods): string
-    {
-        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-        $allowed = is_array($allowedMethods) ? $allowedMethods : [$allowedMethods];
-
-        if (!in_array($method, $allowed, true)) {
-            $methodList = implode(', ', $allowed);
-            self::sendErrorResponse(405, "Method Not Allowed. Use {$methodList}");
-        }
-
-        return $method;
+        self::sendErrorResponse(
+            404,
+            'This URL is no longer supported. Use the /api/tickets/... endpoints instead.'
+        );
     }
 
     /**
@@ -160,10 +73,14 @@ class ApiBootstrap
 
         // Check for JSON content type
         if (str_contains($contentType, 'application/json')) {
-            $body = file_get_contents('php://input');
+            $body = $this->readBody();
 
             try {
                 $data = json_decode($body, true, self::MAX_JSON_DEPTH, JSON_THROW_ON_ERROR);
+
+                if ($data !== null && !is_array($data)) {
+                    self::sendErrorResponse(400, 'JSON body must be an object or an array');
+                }
 
                 if (empty($data) && $required) {
                     self::sendErrorResponse(400, 'No data provided in JSON body');
@@ -185,6 +102,16 @@ class ApiBootstrap
         }
 
         return [];
+    }
+
+    /**
+     * Raw request body
+     *
+     * @return string
+     */
+    protected function readBody(): string
+    {
+        return (string)file_get_contents('php://input');
     }
 
     /**
@@ -221,29 +148,6 @@ class ApiBootstrap
     }
 
     /**
-     * Create controller instance
-     *
-     * @return ExtendedTicketApiController
-     */
-    public function getController(): ExtendedTicketApiController
-    {
-        return new ExtendedTicketApiController(null);
-    }
-
-    /**
-     * Create subticket controller instance
-     *
-     * @return SubticketApiController
-     */
-    public function getSubticketController(): SubticketApiController
-    {
-        $pluginPath = INCLUDE_DIR . self::PLUGIN_PATH;
-        require_once $pluginPath . 'controllers/SubticketApiController.php';
-
-        return new SubticketApiController(null);
-    }
-
-    /**
      * Execute callback with standardized error handling
      *
      * @param callable $callback Function to execute
@@ -253,10 +157,12 @@ class ApiBootstrap
     {
         try {
             $result = $callback();
-            $this->sendSuccessResponse($result);
         } catch (Throwable $e) {
             $this->handleException($e);
         }
+
+        // Outside the try: sending the response ends the request
+        $this->sendSuccessResponse($result);
     }
 
     /**
@@ -282,7 +188,13 @@ class ApiBootstrap
                 }
                 Http::response($code, $xml, 'application/xml');
             } else {
-                Http::response($code, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'application/json');
+                try {
+                    $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                } catch (JsonException $e) {
+                    self::logError($e);
+                    self::sendErrorResponse(500, 'Internal server error');
+                }
+                Http::response($code, $json, 'application/json');
             }
         } else {
             Http::response($code, (string)$data, 'text/plain');

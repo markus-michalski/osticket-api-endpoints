@@ -63,7 +63,6 @@ jobs:
           test -f composer.json || { echo "Error: composer.json not found"; exit 1; }
           test -f .releaseinclude || { echo "Error: .releaseinclude not found"; exit 1; }
           test -f class.ApiEndpointsPlugin.php || { echo "Error: Main plugin class not found"; exit 1; }
-          test -d api || { echo "Error: api/ directory not found"; exit 1; }
           test -d controllers || { echo "Error: controllers/ directory not found"; exit 1; }
           test -d lib || { echo "Error: lib/ directory not found"; exit 1; }
           test -d tests || { echo "Error: tests/ directory not found"; exit 1; }
@@ -83,19 +82,12 @@ jobs:
           grep -q "class.ApiEndpointsPlugin.php" plugin.php || { echo "Error: Plugin class reference not found"; exit 1; }
           echo "✓ Plugin metadata valid"
 
-      - name: Verify API Endpoints
+      - name: Verify no files for osTicket's /api/ directory
         run: |
-          echo "Checking API endpoint files..."
-          test -f api/tickets-get.php || { echo "Error: tickets-get.php not found"; exit 1; }
-          test -f api/tickets-update.php || { echo "Error: tickets-update.php not found"; exit 1; }
-          test -f api/tickets-delete.php || { echo "Error: tickets-delete.php not found"; exit 1; }
-          test -f api/tickets-search.php || { echo "Error: tickets-search.php not found"; exit 1; }
-          test -f api/tickets-stats.php || { echo "Error: tickets-stats.php not found"; exit 1; }
-          test -f api/tickets-subtickets-parent.php || { echo "Error: subticket parent endpoint not found"; exit 1; }
-          test -f api/tickets-subtickets-list.php || { echo "Error: subticket list endpoint not found"; exit 1; }
-          test -f api/tickets-subtickets-create.php || { echo "Error: subticket create endpoint not found"; exit 1; }
-          test -f api/tickets-subtickets-unlink.php || { echo "Error: subticket unlink endpoint not found"; exit 1; }
-          echo "✓ All API endpoints present"
+          echo "Checking that no endpoint scripts or rewrite templates are shipped..."
+          test ! -e api || { echo "Error: api/ must not exist; endpoints are dispatcher routes"; exit 1; }
+          test ! -e htaccess.template || { echo "Error: htaccess.template must not exist"; exit 1; }
+          echo "✓ No files for /api/"
 
       - name: Verify Controllers
         run: |
@@ -109,6 +101,9 @@ jobs:
           echo "Checking library files..."
           test -f lib/XmlHelper.php || { echo "Error: XmlHelper not found"; exit 1; }
           test -f lib/ApiBootstrap.php || { echo "Error: ApiBootstrap not found"; exit 1; }
+          test -f lib/ApiEndpointRoutes.php || { echo "Error: ApiEndpointRoutes not found"; exit 1; }
+          test -f lib/ApiEndpointHandlers.php || { echo "Error: ApiEndpointHandlers not found"; exit 1; }
+          test -f lib/LegacyApiCleanup.php || { echo "Error: LegacyApiCleanup not found"; exit 1; }
           test -d lib/Services || { echo "Error: lib/Services/ directory not found"; exit 1; }
           test -f lib/Services/TicketService.php || { echo "Error: TicketService not found"; exit 1; }
           test -f lib/Services/TicketValidatorService.php || { echo "Error: TicketValidatorService not found"; exit 1; }
