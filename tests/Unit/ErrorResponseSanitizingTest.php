@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Exceptions\NotFoundException;
+use ApiEndpoints\Exceptions\UnavailableException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -97,43 +99,43 @@ class ErrorResponseSanitizingTest extends TestCase
     }
 
     #[Test]
-    public function otherServerErrorMessagesAreReplaced(): void
+    public function aStatusCodeOfAnUntypedExceptionIsNotTrusted(): void
     {
         $r = $this->respond(function () {
             throw new Exception('Upstream at 10.0.0.5 unreachable', 503);
         });
 
-        $this->assertSame(503, $r['code']);
+        $this->assertSame(500, $r['code']);
         $this->assertSame('Internal server error', $r['message']);
     }
 
     #[Test]
-    public function notImplementedKeepsItsMessage(): void
+    public function aMissingSubticketPluginKeepsItsMessage(): void
     {
         $r = $this->respond(function () {
-            throw new Exception('Subticket plugin not available', 501);
+            throw new UnavailableException('Subticket plugin not available or not active');
         });
 
-        $this->assertSame(501, $r['code']);
-        $this->assertSame('Subticket plugin not available', $r['message']);
+        $this->assertSame(500, $r['code']);
+        $this->assertSame('Subticket plugin not available or not active', $r['message']);
     }
 
     #[Test]
-    public function exceptionWithoutHttpCodeGetsGenericBadRequest(): void
+    public function exceptionWithoutHttpCodeIsAnInternalError(): void
     {
         $r = $this->respond(function () {
             throw new Exception('mysqli error in /var/www/include/mysqli.php', 0);
         });
 
-        $this->assertSame(400, $r['code']);
-        $this->assertSame('Request could not be processed', $r['message']);
+        $this->assertSame(500, $r['code']);
+        $this->assertSame('Internal server error', $r['message']);
     }
 
     #[Test]
     public function clientErrorKeepsItsMessage(): void
     {
         $r = $this->respond(function () {
-            throw new Exception('Ticket not found', 404);
+            throw new NotFoundException('Ticket not found');
         });
 
         $this->assertSame(404, $r['code']);

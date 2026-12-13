@@ -367,7 +367,7 @@ class CreateSubticketLinkTest extends TestCase {
     }
 
     /**
-     * ERROR CASE: Returns 501 when plugin not available
+     * ERROR CASE: Returns 500 when plugin not available
      *
      * Test Case:
      * - Parent and child tickets exist
@@ -375,12 +375,12 @@ class CreateSubticketLinkTest extends TestCase {
      * - Subticket plugin is NOT available/installed
      *
      * Expected:
-     * - Throws Exception with code 501 (Not Implemented)
+     * - Throws UnavailableException (500)
      * - Error message: "Subticket plugin not available"
      *
      * Implementation Method: SubticketApiController->createLink(int $parentId, int $childId): array
      */
-    public function testReturns501WhenPluginNotAvailable(): void {
+    public function testReturns500WhenPluginNotAvailable(): void {
         // Arrange: Create tickets
         $status = $this->createMockStatus();
         $parentTicket = $this->createMockTicket(100, 'ABC100', 'Parent Ticket', 1);
@@ -394,7 +394,7 @@ class CreateSubticketLinkTest extends TestCase {
 
         // Expect Exception
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Act: Try to create link without plugin

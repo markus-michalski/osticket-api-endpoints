@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use ApiEndpoints\Exceptions\ConflictException;
+use ApiEndpoints\Exceptions\ForbiddenException;
+use ApiEndpoints\Exceptions\NotFoundException;
+use ApiEndpoints\Exceptions\UnavailableException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -9,22 +13,6 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../class.ApiEndpointsPlugin.php';
 require_once __DIR__ . '/../fixtures/RecordingControllerHandlers.php';
-
-/**
- * ApiBootstrap with a fixed request body
- */
-class FixedBodyApiBootstrap extends ApiBootstrap
-{
-    public function __construct(private string $body)
-    {
-        parent::__construct('json');
-    }
-
-    protected function readBody(): string
-    {
-        return $this->body;
-    }
-}
 
 /**
  * The endpoint handlers behind the api dispatcher routes: request parsing,
@@ -88,8 +76,8 @@ class ApiEndpointHandlersTest extends TestCase
     {
         return [
             'PHP error' => [new TypeError(self::DETAIL)],
-            'status 500' => [new Exception(self::DETAIL, 500)],
-            'status 503' => [new Exception(self::DETAIL, 503)],
+            'exception with a status code' => [new Exception(self::DETAIL, 503)],
+            'runtime failure' => [new RuntimeException(self::DETAIL)],
         ];
     }
 
@@ -119,7 +107,7 @@ class ApiEndpointHandlersTest extends TestCase
 
         $response = $this->respond(fn() => (new ApiEndpointHandlers())->updateTicket('100010', 'json'));
 
-        $this->assertSame($failure instanceof Error ? 500 : $failure->getCode(), $response['code']);
+        $this->assertSame(500, $response['code']);
         $this->assertSame('Internal server error', $this->jsonMessage($response));
     }
 
@@ -162,17 +150,17 @@ class ApiEndpointHandlersTest extends TestCase
     public static function clientErrors(): array
     {
         return [
-            'unprocessable' => [422],
-            'not found' => [404],
-            'forbidden' => [403],
+            'unprocessable' => [new ConflictException('Child already has a parent'), 422],
+            'not found' => [new NotFoundException('Child already has a parent'), 404],
+            'forbidden' => [new ForbiddenException('Child already has a parent'), 403],
         ];
     }
 
     #[Test]
     #[DataProvider('clientErrors')]
-    public function clientErrorsKeepTheirStatusAndMessageAsJson(int $code): void
+    public function clientErrorsKeepTheirStatusAndMessageAsJson(Throwable $failure, int $code): void
     {
-        RecordingControllerHandlers::$failure = new Exception('Child already has a parent', $code);
+        RecordingControllerHandlers::$failure = $failure;
 
         $response = $this->respond(fn() => (new RecordingControllerHandlers())->getTicket('100010', 'json'));
 
@@ -183,14 +171,13 @@ class ApiEndpointHandlersTest extends TestCase
     }
 
     /**
-     * osTicket's Http::response() has no status text for every code (409 and
-     * 501, for example) and sends those as 500. The message still reaches
-     * the client.
+     * A missing Subticket plugin is a server-side state the client should
+     * know about: 500 with the plugin's message.
      */
     #[Test]
-    public function aStatusCodeWithoutTextInOsTicketIsSentAs500WithTheMessage(): void
+    public function aMissingSubticketPluginIsSentAs500WithTheMessage(): void
     {
-        RecordingControllerHandlers::$failure = new Exception('Subticket Manager plugin is not available', 501);
+        RecordingControllerHandlers::$failure = new UnavailableException('Subticket Manager plugin is not available');
 
         $response = $this->respond(fn() => (new RecordingControllerHandlers())->listSubtickets('100010', 'json'));
 
@@ -315,20 +302,67 @@ class ApiEndpointHandlersTest extends TestCase
     public function aJsonBodyThatIsNoObjectIsABadRequest(string $body): void
     {
         $_SERVER['CONTENT_TYPE'] = 'application/json';
+        RecordingControllerHandlers::$body = $body;
 
-        $response = $this->respond(fn() => (new FixedBodyApiBootstrap($body))->parseJsonBody(required: true));
+        $response = $this->respond(fn() => (new RecordingControllerHandlers())->linkSubticket('100010', 'json'));
 
         $this->assertSame(400, $response['code']);
         $this->assertSame('JSON body must be an object or an array', $this->jsonMessage($response));
+        $this->assertSame([], RecordingControllerHandlers::$calls);
     }
 
     #[Test]
-    public function parsesAJsonObjectBody(): void
+    public function readsAJsonBody(): void
     {
         $_SERVER['CONTENT_TYPE'] = 'application/json';
+        RecordingControllerHandlers::$body = '{"childId":"100011"}';
 
-        $data = (new FixedBodyApiBootstrap('{"childId":"100011"}'))->parseJsonBody(required: true);
+        $this->respond(fn() => (new RecordingControllerHandlers())->linkSubticket('100010', 'json'));
 
-        $this->assertSame(['childId' => '100011'], $data);
+        $this->assertSame([['createLink', ['100010', '100011']]], RecordingControllerHandlers::$calls);
+    }
+
+    /**
+     * The body format follows the URL extension, as on osTicket's own
+     * routes: an XML route reads an XML body.
+     */
+    #[Test]
+    public function readsAnXmlBodyOnAnXmlRoute(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/xml';
+        RecordingControllerHandlers::$body = '<?xml version="1.0"?><ticket><priorityId>2</priorityId></ticket>';
+
+        $this->respond(fn() => (new RecordingControllerHandlers())->updateTicket('100010', 'xml'));
+
+        $this->assertSame([['update', ['100010', ['priorityId' => '2']]]], RecordingControllerHandlers::$calls);
+    }
+
+    #[Test]
+    public function readsAnXmlBodyWithAnyRootElement(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/xml';
+        RecordingControllerHandlers::$body = '<update><priorityId>2</priorityId></update>';
+        $this->respond(fn() => (new RecordingControllerHandlers())->updateTicket('100010', 'xml'));
+
+        RecordingControllerHandlers::$body = '<request><childId>100011</childId></request>';
+        $this->respond(fn() => (new RecordingControllerHandlers())->linkSubticket('100010', 'xml'));
+
+        $this->assertSame([
+            ['update', ['100010', ['priorityId' => '2']]],
+            ['createLink', ['100010', '100011']],
+        ], RecordingControllerHandlers::$calls);
+    }
+
+    #[Test]
+    public function aBodyErrorOnAnXmlRouteIsAnsweredInXml(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/xml';
+        RecordingControllerHandlers::$body = '<ticket><unclosed></ticket>';
+
+        $response = $this->respond(fn() => (new RecordingControllerHandlers())->updateTicket('100010', 'xml'));
+
+        $this->assertSame(400, $response['code']);
+        $this->assertSame('application/xml', $response['contentType']);
+        $this->assertSame([], RecordingControllerHandlers::$calls);
     }
 }

@@ -14,7 +14,11 @@ require_once __DIR__ . '/lib/ApiBootstrap.php';
 require_once __DIR__ . '/lib/ApiEndpointHandlers.php';
 require_once __DIR__ . '/lib/ApiEndpointRoutes.php';
 require_once __DIR__ . '/lib/LegacyApiCleanup.php';
+require_once __DIR__ . '/lib/ApiRequestParser.php';
 require_once __DIR__ . '/lib/Enums/Permission.php';
+require_once __DIR__ . '/lib/Exceptions.php';
+
+use ApiEndpoints\Exceptions\ValidationException;
 
 /**
  * API Endpoints Plugin for osTicket 1.18.x
@@ -39,6 +43,12 @@ class ApiEndpointsPlugin extends Plugin {
      * Seconds to wait before a failed upgrade is tried again
      */
     const UPGRADE_RETRY_SECONDS = 300;
+
+    /**
+     * Client error statuses ticket creation keeps; other client errors of
+     * its checks are answered with 400
+     */
+    private const CREATE_KEPT_CLIENT_STATUSES = [401, 403, 415];
 
     // Static config cache for Signal callbacks
     // Signal callbacks get a new instance without proper config
@@ -127,18 +137,12 @@ class ApiEndpointsPlugin extends Plugin {
     }
 
     /**
-     * Whether the request body is form-encoded or multipart
+     * Parser of the request body
      *
-     * PHP parses such bodies into $_POST itself; they have no JSON or XML
-     * body that osTicket's parser could read from php://input.
-     *
-     * @return bool
+     * @return ApiRequestParser
      */
-    private static function isFormRequestBody(): bool {
-        $contentType = strtolower(trim((string)($_SERVER['CONTENT_TYPE'] ?? '')));
-
-        return str_starts_with($contentType, 'application/x-www-form-urlencoded')
-            || str_starts_with($contentType, 'multipart/form-data');
+    protected function requestParser(): ApiRequestParser {
+        return new ApiRequestParser();
     }
 
     /**
@@ -150,44 +154,43 @@ class ApiEndpointsPlugin extends Plugin {
      * neither create a ticket nor learn which departments or ticket numbers
      * exist from the validation errors.
      *
+     * Errors are answered by the plugin's error renderer in the format of
+     * the URL (plain text for .email); osTicket's own checks (API key,
+     * request body, core validation) report through the controller's
+     * exerr(), which throws into the same path. A created ticket is answered
+     * by osTicket's create() as before: 201 with the ticket number.
+     *
      * @param string $format Response format (json|xml|email)
      * @return mixed API response
      */
     function handleTicketCreation($format) {
-        // Create controller instance (pass null as we'll use $_POST directly)
-        $controller = new ExtendedTicketApiController(null);
-
-        // Authenticate before anything else; exerr() ends the request with 401
-        if (!($key = $controller->requireApiKey()) || !$key->canCreateTickets()) {
-            return $controller->exerr(401, __('API key not authorized'));
-        }
-
-        // Validate and process extended parameters BEFORE ticket creation
         try {
-            // Parse the request body with osTicket's format-specific parser and
-            // merge it into $_POST. This route replaces osTicket's own
-            // ^/tickets\.(xml|json|email)$ route, so it must support the same
-            // body formats (JSON and XML). getRequest() reads php://input
-            // exactly once; create() below reads the merged $_POST instead of
-            // parsing the body again.
+            $controller = new ExtendedTicketApiController(null);
+
+            // Authenticate before anything else: 401 without a valid key,
+            // 403 for a key that may not create tickets
+            $key = $controller->requireCreatePermission($controller->requireApiKey());
+
+            // Parse the request body and merge it into $_POST. This route
+            // replaces osTicket's own ^/tickets\.(xml|json|email)$ route, so it
+            // must support the same body formats (JSON and XML); the parser
+            // applies osTicket's own fixup. php://input is read exactly once;
+            // create() below reads the merged $_POST instead of parsing the
+            // body again.
             //
             // Not parsed here:
             // - 'email': its raw body is consumed by the core create() path
             //   (parent::create('email')), which must still read php://input.
             // - form-encoded and multipart bodies: PHP has already put them in
-            //   $_POST, and php://input holds no JSON/XML to parse.
+            //   $_POST.
             //
-            // Core validation is switched off at this point: the body still
-            // contains the plugin's own keys, which core would log as unexpected
-            // data, and core validation stores attachments, which must not
-            // happen before the plugin's checks below have passed.
+            // Core validation runs only after the plugin's checks below: the
+            // body still contains the plugin's own keys, which core would log
+            // as unexpected data, and core validation stores attachments.
             $bodyParsed = false;
-            if (strcasecmp($format, 'email') !== 0 && !self::isFormRequestBody()) {
-                $data = $controller->getRequest($format, false);
-                if (is_array($data)) {
-                    $_POST = array_merge($_POST, $data);
-                    $bodyParsed = true;
-                }
+            if (strcasecmp($format, 'email') !== 0 && !ApiRequestParser::isFormBody()) {
+                $_POST = array_merge($_POST, $this->requestParser()->parse($format, false));
+                $bodyParsed = true;
             }
 
             // 1. Validate format parameter (if provided)
@@ -198,8 +201,8 @@ class ApiEndpointsPlugin extends Plugin {
                 if ($format_param === 'markdown' &&
                     self::$cached_config['require_markdown_plugin']) {
                     if (!$controller->isMarkdownPluginActive()) {
-                        throw new Exception(
-                            'Markdown Support plugin is required but not active', 400
+                        throw new ValidationException(
+                            'Markdown Support plugin is required but not active'
                         );
                     }
                 }
@@ -246,18 +249,17 @@ class ApiEndpointsPlugin extends Plugin {
             // Skip API key validation in create() - we already validated it above
             $ticketController->setSkipApiKeyValidation(true);
 
-            $result = $ticketController->create($format);
-            return $result;
+            return $ticketController->create($format);
 
         } catch (Throwable $e) {
             [$code, $message] = ApiBootstrap::publicError($e);
-            // Client errors of the validation step are answered with 400,
-            // except a missing permission
-            if ($code < 500 && $code !== 403) {
+            // Client errors of the validation step are answered with 400, as
+            // before; a missing key, a missing permission and an unsupported
+            // body format keep their status
+            if ($code < 500 && !in_array($code, self::CREATE_KEPT_CLIENT_STATUSES, true)) {
                 $code = 400;
             }
-            Http::response($code, $message, 'text/plain');
-            return;
+            ApiBootstrap::sendErrorResponse($code, $message, $format);
         }
     }
 

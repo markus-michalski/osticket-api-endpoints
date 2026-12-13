@@ -293,7 +293,7 @@ class UnlinkSubticketTest extends TestCase {
     }
 
     /**
-     * ERROR CASE: Returns 501 when plugin not available
+     * ERROR CASE: Returns 500 when plugin not available
      *
      * Test Case:
      * - Child ticket exists with parent
@@ -301,12 +301,12 @@ class UnlinkSubticketTest extends TestCase {
      * - Subticket plugin is NOT available/installed
      *
      * Expected:
-     * - Throws Exception with code 501 (Not Implemented)
+     * - Throws UnavailableException (500)
      * - Error message: "Subticket plugin not available"
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testReturns501WhenPluginNotAvailable(): void {
+    public function testReturns500WhenPluginNotAvailable(): void {
         // Arrange: Create tickets
         $status = $this->createMockStatus();
         $parentTicket = $this->createMockTicket(100, 'ABC100', 'Parent Ticket', 1);
@@ -320,7 +320,7 @@ class UnlinkSubticketTest extends TestCase {
 
         // Expect Exception
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(501);
+        $this->expectExceptionCode(500);
         $this->expectExceptionMessage('Subticket plugin not available');
 
         // Act: Try to unlink without plugin

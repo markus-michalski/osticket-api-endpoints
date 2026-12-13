@@ -22,11 +22,22 @@ class RecordingControllerHandlers extends ApiEndpointHandlers
 
     public static ?Throwable $failure = null;
 
+    /** @var string|null Raw request body; null reads php://input */
+    public static ?string $body = null;
+
     public static function reset(): void
     {
         self::$calls = [];
         self::$result = ['ok' => true];
         self::$failure = null;
+        self::$body = null;
+    }
+
+    protected function requestParser(): ApiRequestParser
+    {
+        return self::$body === null
+            ? parent::requestParser()
+            : new ApiRequestParser(fn(): string => (string)self::$body);
     }
 
     /**

@@ -426,11 +426,13 @@ if (!class_exists('Ticket')) {
         public $noteWasPosted = false;
         public $lastNoteContent = null;
         public $lastNoteTitle = null;
+        public $lastNoteAttachments = null;
 
         public function postNote($vars, &$errors, $poster = false, $alert = true) {
             $this->noteWasPosted = true;
             $this->lastNoteContent = $vars['note'] ?? null;
             $this->lastNoteTitle = $vars['title'] ?? 'API Update';
+            $this->lastNoteAttachments = $vars['attachments'] ?? null;
             return true; // Success
         }
     }
@@ -470,7 +472,7 @@ if (!class_exists('API')) {
         public function getId() { return $this->id; }
         public function getKey() { return $this->key; }
         public function canCreateTickets() {
-            return $this->permissions['can_create_tickets'] ?? false;
+            return (bool)$this->ht['can_create_tickets'];
         }
     }
 }
@@ -1034,6 +1036,76 @@ if (!class_exists('Http')) {
         public static function reset() {
             self::$lastResponse = null;
             self::$throwOnResponse = false;
+        }
+    }
+}
+
+// osTicket's request body parsers (include/class.api.php, v1.18.5), reduced
+// to what the plugin relies on
+if (!class_exists('ApiJsonDataParser')) {
+    class ApiJsonDataParser {
+        /**
+         * Core's fixup: attachments [{"name": "data:type;base64,..."}] become
+         * [['data' => decoded, 'type' => ..., 'name' => ...]]. Like core it
+         * calls reset() on every entry, which throws a TypeError for an entry
+         * that is no array. The "message" conversion to a thread entry body
+         * is left out.
+         */
+        static function fixup($current) {
+            if (!is_array($current)) {
+                return $current;
+            }
+            foreach ($current as $key => &$value) {
+                if ($key == 'alert' || $key == 'autorespond') {
+                    $value = (bool)$value;
+                } elseif ($key == 'attachments') {
+                    foreach ($value as &$info) {
+                        $data = reset($info);
+                        preg_match('#^data:([^;,]*)(;base64)?,(.*)$#s', (string)$data, $m);
+                        $info = [
+                            'data' => !empty($m[2]) ? base64_decode($m[3]) : ($m[3] ?? $data),
+                            'type' => ($m[1] ?? '') ?: 'text/plain',
+                            'name' => key($info),
+                        ];
+                    }
+                    unset($info);
+                }
+            }
+            unset($value);
+
+            return $current;
+        }
+    }
+}
+if (!class_exists('ApiXmlDataParser')) {
+    class ApiXmlDataParser {
+        private string $error = '';
+
+        /**
+         * Parses a document as osTicket does: [root name => children], with
+         * a <ticket> root unwrapped by the fixup; false with lastError() set
+         * for invalid XML
+         */
+        function parse($stream) {
+            $previous = libxml_use_internal_errors(true);
+            $xml = simplexml_load_string((string)stream_get_contents($stream));
+            if ($xml === false) {
+                $e = libxml_get_last_error();
+                $this->error = sprintf('XML error: %s at line %d:%d',
+                    trim($e ? $e->message : 'unknown'), $e ? $e->line : 0, $e ? $e->column : 0);
+                libxml_clear_errors();
+                libxml_use_internal_errors($previous);
+                return false;
+            }
+            libxml_use_internal_errors($previous);
+
+            $content = [$xml->getName() => json_decode(json_encode($xml), true)];
+
+            return isset($content['ticket']) ? $content['ticket'] : $content;
+        }
+
+        function lastError() {
+            return $this->error;
         }
     }
 }

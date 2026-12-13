@@ -9,6 +9,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../Enums/Permission.php';
+require_once __DIR__ . '/../Exceptions.php';
+
+use ApiEndpoints\Exceptions\ForbiddenException;
 
 class PermissionChecker
 {
@@ -43,7 +46,7 @@ class PermissionChecker
      * @param API $apiKey The API key object
      * @param Permission $permission The required permission
      * @param string $context Additional context for error message
-     * @throws Exception If permission not granted (401)
+     * @throws ForbiddenException If permission not granted (the key itself is valid)
      */
     public function require(API $apiKey, Permission $permission, string $context = ''): void
     {
@@ -52,7 +55,7 @@ class PermissionChecker
                 ? $permission->unauthorizedMessage($context)
                 : $permission->unauthorizedMessage();
 
-            throw new Exception($message, 401);
+            throw new ForbiddenException($message);
         }
     }
 

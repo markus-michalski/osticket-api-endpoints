@@ -36,10 +36,16 @@ info:
 
     ## Errors
 
-    Client errors (4xx) and `501` (optional plugin not available) return a
-    descriptive message. Other server errors return the generic message
-    `Internal server error`, errors without an HTTP status code `400` with
-    `Request could not be processed`; details are written to the server log.
+    Errors are answered in the format of the URL: JSON
+    (`{"error": true, "message": "…"}`) for `.json` and for routes without
+    extension, XML (`<response><error>true</error><message>…</message></response>`)
+    for `.xml`. `POST /tickets.email` answers errors as plain text.
+
+    `401` means a missing or invalid API key, `403` a valid key without the
+    permission for the endpoint. Client errors (4xx) and `500` for a missing
+    or inactive Subticket Manager plugin return a descriptive message. Every
+    other error returns `500` with the generic message
+    `Internal server error`; details are written to the server log.
 
     ## Response Formats
 
@@ -108,8 +114,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
 
   /tickets/{number}.{format}:
     get:
@@ -394,8 +398,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/PluginUnavailable'
     post:
       operationId: createSubticketLink
       summary: Create subticket link
@@ -466,8 +470,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/PluginUnavailable'
 
   /tickets/{number}/parent.{format}:
     get:
@@ -510,8 +514,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/PluginUnavailable'
     delete:
       operationId: unlinkSubticket
       summary: Unlink subticket
@@ -553,8 +557,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '501':
-          $ref: '#/components/responses/NotImplemented'
+        '500':
+          $ref: '#/components/responses/PluginUnavailable'
 
   # ===========================================================================
   # Attachments
@@ -666,6 +670,9 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/XmlErrorResponse'
 
     Unauthorized:
       description: Missing or invalid API key
@@ -673,6 +680,9 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/XmlErrorResponse'
 
     Forbidden:
       description: API key lacks required permission
@@ -680,6 +690,9 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/XmlErrorResponse'
 
     NotFound:
       description: Resource not found
@@ -687,13 +700,19 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/XmlErrorResponse'
 
-    NotImplemented:
-      description: Feature/Plugin not available (e.g., Subticket Manager Plugin not installed)
+    PluginUnavailable:
+      description: Subticket Manager plugin not installed or not active
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+        application/xml:
+          schema:
+            $ref: '#/components/schemas/XmlErrorResponse'
 
   schemas:
     # =========================================================================
@@ -709,6 +728,22 @@ components:
         error:
           type: boolean
           const: true
+        message:
+          type: string
+          description: Human-readable error description
+
+    XmlErrorResponse:
+      type: object
+      description: Error of an `.xml` route
+      xml:
+        name: response
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          const: 'true'
         message:
           type: string
           description: Human-readable error description
@@ -761,8 +796,9 @@ components:
             - markdown
           default: text
           description: |
-            Message format. `markdown` requires the Markdown Support Plugin
-            to be installed (otherwise returns 501).
+            Message format. If the plugin setting "Require Markdown plugin"
+            is on, `markdown` requires an active Markdown Support plugin
+            (otherwise returns 400).
         departmentId:
           oneOf:
             - type: string

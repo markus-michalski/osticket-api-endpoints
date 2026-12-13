@@ -240,10 +240,13 @@ class UpdatePermissionScopeTest extends TestCase
             'subject' => 'x', 'name' => 'a', 'email' => 'a@example.com', 'message' => 'm',
             'parentTicketNumber' => $parentNumber,
         ];
+        // Errors are sent through the Http mock, which throws where osTicket
+        // would exit; a created ticket is answered by the controller mock
+        Http::$throwOnResponse = true;
         try {
             (new ApiEndpointsPlugin())->handleTicketCreation('json');
-        } catch (Throwable $e) {
-            // the controller mock has no response(); the ticket exists by then
+        } catch (RuntimeException $e) {
+            // Http mock throws instead of exiting
         }
     }
 

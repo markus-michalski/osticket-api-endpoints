@@ -38,7 +38,7 @@ Gibt das Parent-Ticket eines Child-Tickets zurück.
 - `400` - Invalid ticket ID
 - `403` - API key not authorized
 - `404` - Child ticket not found
-- `501` - Subticket plugin not available
+- `500` - Subticket plugin not available (with this message)
 
 ---
 
@@ -79,7 +79,7 @@ Gibt alle Child-Tickets eines Parent-Tickets zurück.
 - `400` - Invalid ticket ID
 - `403` - API key not authorized
 - `404` - Parent ticket not found
-- `501` - Subticket plugin not available
+- `500` - Subticket plugin not available (with this message)
 
 ---
 
@@ -120,8 +120,8 @@ Erstellt eine Parent-Child-Beziehung zwischen zwei Tickets.
 - `400` - Invalid ticket IDs or self-link attempt
 - `403` - API key not authorized (permission or department access)
 - `404` - Parent or child ticket not found
-- `409` - Child already has a parent
-- `501` - Subticket plugin not available
+- `422` - Child already has a parent
+- `500` - Subticket plugin not available (with this message)
 
 **Validation:**
 - Parent und Child dürfen nicht identisch sein
@@ -159,7 +159,7 @@ Kein Request Body.
 - `400` - Invalid child ticket ID
 - `403` - API key not authorized (permission or department access)
 - `404` - Child ticket not found or child has no parent
-- `501` - Subticket plugin not available
+- `500` - Subticket plugin not available (with this message)
 
 ---
 
@@ -327,7 +327,7 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 
 ## Troubleshooting
 
-### "Subticket plugin not available" (501)
+### "Subticket plugin not available or not active" (500)
 
 **Ursache:** Subticket Manager Plugin nicht installiert oder inaktiv
 

@@ -66,13 +66,20 @@ class PluginHandlerErrorResponseTest extends TestCase
         };
     }
 
-    private function assertGenericResponse(Throwable $failure): void
+    /**
+     * Run the create route; the Http mock throws where osTicket would exit
+     */
+    private function create(string $format = 'json'): array
     {
-        $expectedCode = $failure instanceof Error ? 500 : $failure->getCode();
+        Http::$throwOnResponse = true;
+        try {
+            (new ApiEndpointsPlugin())->handleTicketCreation($format);
+            $this->fail('no response was sent');
+        } catch (RuntimeException $e) {
+            // Http mock throws instead of exiting
+        }
 
-        $this->assertNotNull(Http::$lastResponse, 'no response was sent');
-        $this->assertSame($expectedCode, Http::$lastResponse['code']);
-        $this->assertSame('Internal server error', Http::$lastResponse['content']);
+        return Http::$lastResponse;
     }
 
     #[Test]
@@ -83,9 +90,11 @@ class PluginHandlerErrorResponseTest extends TestCase
         Dept::$mockData[5] = $this->departmentFailingWith($failure);
         $_POST = ['subject' => 'x', 'name' => 'a', 'email' => 'a@example.com', 'message' => 'm', 'departmentId' => 5];
 
-        (new ApiEndpointsPlugin())->handleTicketCreation('json');
+        $response = $this->create();
 
-        $this->assertGenericResponse($failure);
+        $this->assertSame(500, $response['code']);
+        $this->assertSame('application/json', $response['contentType']);
+        $this->assertSame('{"error":true,"message":"Internal server error"}', $response['content']);
     }
 
     #[Test]
@@ -94,9 +103,23 @@ class PluginHandlerErrorResponseTest extends TestCase
         API::$mockData['test-key'] = new API(['key' => 'test-key', 'permissions' => ['can_create_tickets' => true]]);
         $_POST = ['subject' => 'x', 'name' => 'a', 'email' => 'a@example.com', 'message' => 'm', 'departmentId' => 99];
 
-        (new ApiEndpointsPlugin())->handleTicketCreation('json');
+        $response = $this->create();
 
-        $this->assertSame(400, Http::$lastResponse['code']);
-        $this->assertSame('Department not found', Http::$lastResponse['content']);
+        // Client errors of the create checks are answered with 400
+        $this->assertSame(400, $response['code']);
+        $this->assertSame('{"error":true,"message":"Department not found"}', $response['content']);
+    }
+
+    #[Test]
+    public function createErrorsOfAnEmailRequestArePlainText(): void
+    {
+        API::$mockData['test-key'] = new API(['key' => 'test-key', 'permissions' => ['can_create_tickets' => true]]);
+        $_POST = ['departmentId' => 99];
+
+        $response = $this->create('email');
+
+        $this->assertSame(400, $response['code']);
+        $this->assertSame('text/plain', $response['contentType']);
+        $this->assertSame('Department not found', $response['content']);
     }
 }

@@ -161,7 +161,13 @@ class ApiRoutingTest extends TestCase
     {
         $this->resolve($method, $path);
 
-        $this->assertSame([['methodNotAllowed', [$allowed]]], $this->plugin->handlers->calls);
+        $this->assertSame([['methodNotAllowed', [$allowed, $this->formatOf($path)]]], $this->plugin->handlers->calls);
+    }
+
+    /** The response format a 405 is answered in: the URL extension, JSON without one */
+    private function formatOf(string $path): string
+    {
+        return preg_match('/\.(json|xml)$/', $path, $m) ? $m[1] : 'json';
     }
 
     #[Test]
@@ -169,7 +175,7 @@ class ApiRoutingTest extends TestCase
     {
         $this->resolve('DELETE', '/tickets/stats.json');
 
-        $this->assertSame([['methodNotAllowed', [['GET']]]], $this->plugin->handlers->calls);
+        $this->assertSame([['methodNotAllowed', [['GET'], 'json']]], $this->plugin->handlers->calls);
     }
 
     #[Test]

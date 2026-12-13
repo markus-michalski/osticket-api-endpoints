@@ -53,23 +53,49 @@ class TicketApiController {
      */
     public static array $createCalls = [];
 
+    /**
+     * Arguments of every onError() call: [code, error, title, logOnly].
+     *
+     * @var list<array{0: int, 1: string, 2: ?string, 3: bool}>
+     */
+    public static array $onErrorCalls = [];
+
     public static function resetCalls(): void {
         self::$getRequestCalls = [];
         self::$validateCalls = [];
         self::$createCalls = [];
+        self::$onErrorCalls = [];
     }
 
+    /**
+     * Like core: a missing key is reported through exerr(401), which does
+     * not return
+     */
     public function requireApiKey() {
-        // Return mock API key
         if (isset(API::$mockData['test-key'])) {
             return API::$mockData['test-key'];
         }
-        return null;
+        return $this->exerr(401, 'Valid API key required');
     }
 
+    /**
+     * Core's exerr() logs, answers in plain text and exits; the mock throws
+     * where core would exit.
+     */
     public function exerr($code, $message) {
         $this->lastError = ['code' => $code, 'message' => $message];
         throw new Exception($message, $code);
+    }
+
+    /**
+     * Core logs the error to the osTicket system log, then (unless
+     * $logOnly) answers and exits
+     */
+    final public function onError($code, $error, $title = null, $logOnly = false) {
+        self::$onErrorCalls[] = [$code, $error, $title, $logOnly];
+        if (!$logOnly) {
+            throw new Exception((string)$error, $code);
+        }
     }
 
     public function getRequest($format, $validate = true) {

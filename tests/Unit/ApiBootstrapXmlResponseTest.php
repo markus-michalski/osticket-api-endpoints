@@ -74,9 +74,11 @@ class ApiBootstrapXmlResponseTest extends TestCase
 
         $this->assertNotNull(Http::$lastResponse);
         $this->assertSame(500, Http::$lastResponse['code']);
-        $this->assertSame('application/json', Http::$lastResponse['contentType']);
+        // The error of an XML request is answered in XML as well
+        $this->assertSame('application/xml', Http::$lastResponse['contentType']);
 
-        $decoded = json_decode(Http::$lastResponse['content'], true);
-        $this->assertTrue($decoded['error']);
+        $parsed = new SimpleXMLElement(Http::$lastResponse['content']);
+        $this->assertSame('true', (string)$parsed->error);
+        $this->assertSame('Internal server error', (string)$parsed->message);
     }
 }

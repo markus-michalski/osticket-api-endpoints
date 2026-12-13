@@ -106,7 +106,7 @@ class ApiBootstrapErrorResponseTest extends TestCase
     public function handleExceptionSendsJsonResponse(): void
     {
         $bootstrap = new ApiBootstrap();
-        $exception = new Exception('Failed to post note', 400);
+        $exception = new \ApiEndpoints\Exceptions\ValidationException('Failed to post note');
 
         try {
             $bootstrap->handleException($exception);
@@ -122,7 +122,7 @@ class ApiBootstrapErrorResponseTest extends TestCase
     }
 
     #[Test]
-    public function handleExceptionNormalizesInvalidStatusCode(): void
+    public function handleExceptionAnswersAnUntypedExceptionAsInternalError(): void
     {
         $bootstrap = new ApiBootstrap();
         $exception = new Exception('Something broke', 0);
@@ -132,6 +132,6 @@ class ApiBootstrapErrorResponseTest extends TestCase
         } catch (RuntimeException) {
         }
 
-        $this->assertSame(400, Http::$lastResponse['code']);
+        $this->assertSame(500, Http::$lastResponse['code']);
     }
 }

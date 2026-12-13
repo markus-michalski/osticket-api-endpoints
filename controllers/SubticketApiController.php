@@ -1,6 +1,13 @@
 <?php
 
 require_once __DIR__ . '/ExtendedTicketApiController.php';
+require_once __DIR__ . '/../lib/Exceptions.php';
+
+use ApiEndpoints\Exceptions\ConflictException;
+use ApiEndpoints\Exceptions\ForbiddenException;
+use ApiEndpoints\Exceptions\NotFoundException;
+use ApiEndpoints\Exceptions\UnavailableException;
+use ApiEndpoints\Exceptions\ValidationException;
 
 /**
  * Subticket API Controller
@@ -28,12 +35,12 @@ class SubticketApiController extends ExtendedTicketApiController {
      * It bypasses normal API key validation and should be disabled in production.
      *
      * @param API $key API key object
-     * @throws Exception if called in production environment
+     * @throws ForbiddenException if called in production environment
      */
     public function setTestApiKey(API $key): void {
         // Prevent test key bypass in production
         if (defined('OSTICKET_PRODUCTION') && OSTICKET_PRODUCTION) {
-            throw new Exception('Test API key not allowed in production', 403);
+            throw new ForbiddenException('Test API key not allowed in production');
         }
 
         $this->testApiKey = $key;
@@ -84,26 +91,26 @@ class SubticketApiController extends ExtendedTicketApiController {
     /**
      * Require subticket permission or throw Exception
      *
-     * @throws Exception if not authorized (403)
+     * @throws ForbiddenException if not authorized (403)
      * @return void
      */
     public function requireSubticketPermission(): void {
         if (!$this->hasSubticketPermission()) {
-            throw new Exception('API key not authorized for subticket operations', 403);
+            throw new ForbiddenException('API key not authorized for subticket operations');
         }
     }
 
     /**
      * Require the read permission for calls that return ticket data
      *
-     * @throws Exception if not authorized (403)
+     * @throws ForbiddenException if not authorized (403)
      * @return void
      */
     private function requireReadPermissionForSubtickets(): void {
         $key = $this->resolveApiKey();
 
         if (!$key || !PermissionChecker::getInstance()->has($key, Permission::ReadTickets)) {
-            throw new Exception(Permission::ReadTickets->unauthorizedMessage('tickets'), 403);
+            throw new ForbiddenException(Permission::ReadTickets->unauthorizedMessage('tickets'));
         }
     }
 
@@ -129,14 +136,14 @@ class SubticketApiController extends ExtendedTicketApiController {
      *
      * @param string $childNumber Child ticket number
      * @return array Parent ticket data or null
-     * @throws Exception 400 - Invalid ticket number
-     * @throws Exception 403 - API key lacks subticket or read permission
-     * @throws Exception 404 - Child ticket not found
+     * @throws ValidationException 400 - Invalid ticket number
+     * @throws ForbiddenException 403 - API key lacks subticket or read permission
+     * @throws NotFoundException 404 - Child ticket not found
      */
     public function getParent(string $childNumber): array {
         // 1. Validate ticket number
         if (empty($childNumber) || $childNumber === '0') {
-            throw new Exception('Invalid ticket number', 400);
+            throw new ValidationException('Invalid ticket number');
         }
 
         // 2. Permission check
@@ -150,7 +157,7 @@ class SubticketApiController extends ExtendedTicketApiController {
         // 4. Child ticket lookup by number
         $childTicket = Ticket::lookupByNumber($childNumber);
         if (!$childTicket) {
-            throw new Exception('Child ticket not found', 404);
+            throw new NotFoundException('Child ticket not found');
         }
 
         // 5. Get parent via subticket plugin
@@ -185,14 +192,14 @@ class SubticketApiController extends ExtendedTicketApiController {
      *
      * @param string $parentNumber Parent ticket number
      * @return array Array of child tickets
-     * @throws Exception 400 - Invalid ticket number
-     * @throws Exception 403 - API key lacks subticket or read permission
-     * @throws Exception 404 - Parent ticket not found
+     * @throws ValidationException 400 - Invalid ticket number
+     * @throws ForbiddenException 403 - API key lacks subticket or read permission
+     * @throws NotFoundException 404 - Parent ticket not found
      */
     public function getList(string $parentNumber): array {
         // 1. Validate ticket number
         if (empty($parentNumber) || $parentNumber === '0') {
-            throw new Exception('Invalid ticket number', 400);
+            throw new ValidationException('Invalid ticket number');
         }
 
         // 2. Permission check
@@ -206,7 +213,7 @@ class SubticketApiController extends ExtendedTicketApiController {
         // 4. Parent ticket lookup by number
         $parentTicket = Ticket::lookupByNumber($parentNumber);
         if (!$parentTicket) {
-            throw new Exception('Parent ticket not found', 404);
+            throw new NotFoundException('Parent ticket not found');
         }
 
         // 5. Get children via subticket plugin
@@ -238,25 +245,25 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @param string $parentNumber Parent ticket number
      * @param string $childNumber Child ticket number
      * @return array Success response with parent and child data
-     * @throws Exception 400 - Invalid ticket numbers or self-link attempt
-     * @throws Exception 403 - API key not authorized
-     * @throws Exception 404 - Parent or child ticket not found
-     * @throws Exception 409 - Child already has a parent
+     * @throws ValidationException 400 - Invalid ticket numbers or self-link attempt
+     * @throws ForbiddenException 403 - API key not authorized
+     * @throws NotFoundException 404 - Parent or child ticket not found
+     * @throws ConflictException 422 - Child already has a parent
      */
     public function createLink(string $parentNumber, string $childNumber): array {
         // 1. Validate parent ticket number
         if (empty($parentNumber) || $parentNumber === '0') {
-            throw new Exception('Invalid parent ticket number', 400);
+            throw new ValidationException('Invalid parent ticket number');
         }
 
         // 2. Validate child ticket number
         if (empty($childNumber) || $childNumber === '0') {
-            throw new Exception('Invalid child ticket number', 400);
+            throw new ValidationException('Invalid child ticket number');
         }
 
         // 3. Check for self-link
         if ($parentNumber === $childNumber) {
-            throw new Exception('Cannot link ticket to itself', 400);
+            throw new ValidationException('Cannot link ticket to itself');
         }
 
         // 4. Permission check
@@ -269,13 +276,13 @@ class SubticketApiController extends ExtendedTicketApiController {
         // 6. Parent ticket lookup by number
         $parentTicket = Ticket::lookupByNumber($parentNumber);
         if (!$parentTicket) {
-            throw new Exception('Parent ticket not found', 404);
+            throw new NotFoundException('Parent ticket not found');
         }
 
         // 7. Child ticket lookup by number
         $childTicket = Ticket::lookupByNumber($childNumber);
         if (!$childTicket) {
-            throw new Exception('Child ticket not found', 404);
+            throw new NotFoundException('Child ticket not found');
         }
 
         // 8. Check if child already has a parent
@@ -287,17 +294,17 @@ class SubticketApiController extends ExtendedTicketApiController {
                 // Note: Using HTTP 422 instead of 409 because osTicket's Http::response()
                 // doesn't support 409 and falls back to 500. HTTP 422 is semantically
                 // correct for "cannot process because duplicate relationship exists"
-                throw new Exception('Subticket relationship already exists', 422);
+                throw new ConflictException('Subticket relationship already exists');
             }
             // Different parent exists
-            throw new Exception('Child ticket already has a different parent', 422);
+            throw new ConflictException('Child ticket already has a different parent');
         }
 
         // 9. Create the link using linkTicket method
         $success = $plugin->linkTicket($childTicket->getId(), $parentTicket->getId());
 
         if (!$success) {
-            throw new Exception('Failed to create subticket relationship', 500);
+            throw new RuntimeException('Failed to create subticket relationship');
         }
 
         // 10. Return success response with parent and child data
@@ -314,14 +321,14 @@ class SubticketApiController extends ExtendedTicketApiController {
      *
      * @param string $childNumber Child ticket number
      * @return array Success response with child data
-     * @throws Exception 400 - Invalid child ticket number
-     * @throws Exception 403 - API key not authorized
-     * @throws Exception 404 - Child ticket not found or child has no parent
+     * @throws ValidationException 400 - Invalid child ticket number
+     * @throws ForbiddenException 403 - API key not authorized
+     * @throws NotFoundException 404 - Child ticket not found or child has no parent
      */
     public function unlinkChild(string $childNumber): array {
         // 1. Validate child ticket number
         if (empty($childNumber) || $childNumber === '0') {
-            throw new Exception('Invalid child ticket number', 400);
+            throw new ValidationException('Invalid child ticket number');
         }
 
         // 2. Permission check
@@ -334,20 +341,20 @@ class SubticketApiController extends ExtendedTicketApiController {
         // 4. Child ticket lookup by number
         $childTicket = Ticket::lookupByNumber($childNumber);
         if (!$childTicket) {
-            throw new Exception('Child ticket not found', 404);
+            throw new NotFoundException('Child ticket not found');
         }
 
         // 5. Check if child has a parent
         $existingParent = $plugin->getParent($childTicket->getId());
         if (!$existingParent) {
-            throw new Exception('Child has no parent to unlink', 404);
+            throw new NotFoundException('Child has no parent to unlink');
         }
 
         // 6. Remove the link using unlinkTicket method
         $success = $plugin->unlinkTicket($childTicket->getId());
 
         if (!$success) {
-            throw new Exception('Failed to unlink subticket', 500);
+            throw new RuntimeException('Failed to unlink subticket');
         }
 
         // 7. Return success response with child data
@@ -362,7 +369,7 @@ class SubticketApiController extends ExtendedTicketApiController {
      * Get Subticket Manager Plugin instance
      *
      * @return SubticketPlugin Plugin instance
-     * @throws Exception 500 - Subticket Manager Plugin not found or not loaded
+     * @throws UnavailableException 500 - Subticket Manager Plugin not found or not loaded
      */
     private function getSubticketPlugin() {
         // osTicket's Plugin extends VerySimpleModel - it is an ORM model bound
@@ -382,7 +389,7 @@ class SubticketApiController extends ExtendedTicketApiController {
             }
         }
 
-        throw new Exception('Subticket plugin not available or not active', 501);
+        throw new UnavailableException('Subticket plugin not available or not active');
     }
 
     /**

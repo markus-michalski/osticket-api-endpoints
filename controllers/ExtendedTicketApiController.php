@@ -21,6 +21,13 @@ require_once __DIR__ . '/../lib/Services/TicketValidatorService.php';
 require_once __DIR__ . '/../lib/Services/PermissionChecker.php';
 require_once __DIR__ . '/../lib/Services/TicketService.php';
 require_once __DIR__ . '/../lib/Enums/Permission.php';
+require_once __DIR__ . '/../lib/Exceptions.php';
+
+use ApiEndpoints\Exceptions\ApiException;
+use ApiEndpoints\Exceptions\ForbiddenException;
+use ApiEndpoints\Exceptions\NotFoundException;
+use ApiEndpoints\Exceptions\UnauthorizedException;
+use ApiEndpoints\Exceptions\ValidationException;
 
 /**
  * Extended Ticket API Controller
@@ -100,6 +107,46 @@ class ExtendedTicketApiController extends TicketApiController {
     }
 
     /**
+     * Report an error of osTicket's own checks by throwing it
+     *
+     * Core calls exerr() when the API key is missing or invalid and when
+     * it cannot read a request body; core's version logs the error, answers
+     * in plain text and exits. Here the error is logged the same way, then
+     * thrown, so the plugin's error renderer answers in the format of the
+     * request. Throwing ends the core method just as exit did.
+     *
+     * Errors of the API Key Wildcard plugin's own key check are not
+     * reported through this controller and keep core's format.
+     *
+     * @param int $code HTTP status code
+     * @param string|array $error Error message
+     * @return never
+     * @throws ApiException
+     */
+    function exerr($code, $error = '') {
+        if (is_array($error)) {
+            $error = implode("\n", array_map(
+                fn($key, $value) => is_int($key) ? (string)$value : $key . ': ' . $value,
+                array_keys($error),
+                $error
+            ));
+        }
+        $error = (string)$error;
+        $code = (int)$code;
+
+        // Core's log entry (osTicket system log), without core's response
+        $this->onError($code, $error, null, true);
+
+        throw match ($code) {
+            400 => new ValidationException($error),
+            401 => new UnauthorizedException($error),
+            403 => new ForbiddenException($error),
+            404 => new NotFoundException($error),
+            default => new ApiException($error, $code),
+        };
+    }
+
+    /**
      * Whether the API Key Wildcard plugin is active with an enabled instance
      *
      * Installed files alone are not enough: a disabled plugin keeps its files.
@@ -140,6 +187,49 @@ class ExtendedTicketApiController extends TicketApiController {
     }
 
     /**
+     * The API key of the request
+     *
+     * requireApiKey() reports a missing or invalid key through exerr(),
+     * which throws; the check here only covers a key check that returns
+     * nothing instead.
+     *
+     * @return API
+     * @throws UnauthorizedException
+     */
+    protected function requireKey(): API
+    {
+        $key = $this->requireApiKey();
+        if (!$key) {
+            throw new UnauthorizedException();
+        }
+
+        return $key;
+    }
+
+    /**
+     * A key that may not create tickets is rejected with 403
+     *
+     * osTicket keeps this permission in its own column and checks it with
+     * API::canCreateTickets().
+     *
+     * @param API|null $key The API key of the request
+     * @return API The key
+     * @throws UnauthorizedException Without a key
+     * @throws ForbiddenException If the key lacks the create permission
+     */
+    public function requireCreatePermission($key): API
+    {
+        if (!$key) {
+            throw new UnauthorizedException();
+        }
+        if (!$key->canCreateTickets()) {
+            throw new ForbiddenException(Permission::CreateTickets->unauthorizedMessage());
+        }
+
+        return $key;
+    }
+
+    /**
      * Override create to conditionally skip API key validation
      *
      * Validates API key UNLESS handleTicketCreation() has already done it.
@@ -148,9 +238,7 @@ class ExtendedTicketApiController extends TicketApiController {
     function create($format) {
         // Validate API key (unless already validated by handler)
         if (!$this->skipApiKeyValidation) {
-            if (!($key=$this->requireApiKey()) || !$key->canCreateTickets()) {
-                return $this->exerr(401, __('API key not authorized'));
-            }
+            $this->requireCreatePermission($this->requireApiKey());
         }
 
         // Skip email format (not supported by our plugin)
@@ -243,16 +331,13 @@ class ExtendedTicketApiController extends TicketApiController {
      * @param array $data Update data
      * @param bool $skipPermissionCheck Skip permission check (internal calls only)
      * @return Ticket Updated ticket object
-     * @throws Exception If ticket not found or unauthorized
+     * @throws ApiException If the ticket is not found, the key is not authorized or a value is invalid
      */
     public function update(string $ticketNumber, array $data, bool $skipPermissionCheck = false): Ticket
     {
         // API key validation with permission check (unless skipped for internal calls)
         if (!$skipPermissionCheck) {
-            $key = $this->requireApiKey();
-            if (!$key) {
-                throw new Exception('API key not authorized', 401);
-            }
+            $key = $this->requireKey();
 
             // Check for UPDATE permission using PermissionChecker
             $this->permissionChecker->require($key, Permission::UpdateTickets, 'update tickets');
@@ -261,7 +346,7 @@ class ExtendedTicketApiController extends TicketApiController {
         // Lookup ticket by number
         $ticket = Ticket::lookupByNumber($ticketNumber);
         if (!$ticket) {
-            throw new Exception('Ticket not found', 404);
+            throw new NotFoundException('Ticket not found');
         }
 
         // Validate every requested change first, so a rejected field leaves
@@ -310,12 +395,12 @@ class ExtendedTicketApiController extends TicketApiController {
 
         $note = $data['note'] ?? null;
         if ($note !== null && !is_string($note)) {
-            throw new Exception('Invalid value for parameter \'note\'', 400);
+            throw new ValidationException('Invalid value for parameter \'note\'');
         }
         $noteFormat = 'markdown';
         if (isset($data['noteFormat'])) {
             if (!is_string($data['noteFormat'])) {
-                throw new Exception('Invalid value for parameter \'noteFormat\'', 400);
+                throw new ValidationException('Invalid value for parameter \'noteFormat\'');
             }
             $noteFormat = $this->validator->validateFormat($data['noteFormat']);
         }
@@ -392,16 +477,12 @@ class ExtendedTicketApiController extends TicketApiController {
                 'staffId' => 0  // System/API
             ];
 
-            // Convert data-URI attachments to format expected by postNote()
-            // API sends: [{"filename": "data:mime;base64,content"}]
-            // postNote() needs: [["name" => "filename", "type" => "mime", "data" => "content", "encoding" => "base64"]]
-            // Same conversion as ApiJsonDataParser::fixup() does for ticket creation
             if (!empty($data['attachments']) && is_array($data['attachments'])) {
-                $noteVars['attachments'] = self::convertDataUriAttachments($data['attachments']);
+                $noteVars['attachments'] = self::normalizeAttachments($data['attachments']);
             }
 
             if (!$ticket->postNote($noteVars, $errors, false, false)) {
-                throw new Exception('Failed to post note: ' . implode(', ', $errors), 400);
+                throw new ValidationException('Failed to post note: ' . implode(', ', $errors));
             }
 
             // Clean up $_POST after note creation
@@ -419,13 +500,11 @@ class ExtendedTicketApiController extends TicketApiController {
      * whether the given ticket number exists.
      *
      * @param API $key The API key of the request
-     * @throws Exception 403 if the key lacks the subticket permission
+     * @throws ForbiddenException If the key lacks the subticket permission
      */
     public function requireSubticketPermissionForParent(API $key): void
     {
-        if (!$this->permissionChecker->has($key, Permission::ManageSubtickets)) {
-            throw new Exception(Permission::ManageSubtickets->unauthorizedMessage(), 403);
-        }
+        $this->permissionChecker->require($key, Permission::ManageSubtickets);
     }
 
     /**
@@ -436,7 +515,7 @@ class ExtendedTicketApiController extends TicketApiController {
      * way core does it on ticket creation: setAnswer() on the form entry, then
      * save(), which also refreshes the ticket__cdata search view.
      *
-     * @throws Exception If the ticket has no priority field (400)
+     * @throws ValidationException If the ticket has no priority field
      */
     private function setTicketPriority(Ticket $ticket, int $priorityId): bool
     {
@@ -451,7 +530,7 @@ class ExtendedTicketApiController extends TicketApiController {
             return $saved;
         }
 
-        throw new Exception('Ticket has no priority field', 400);
+        throw new ValidationException('Ticket has no priority field');
     }
 
     // =========================================================================
@@ -459,25 +538,42 @@ class ExtendedTicketApiController extends TicketApiController {
     // =========================================================================
 
     /**
-     * Convert data-URI attachments to the format AttachmentFile::create() expects.
+     * Attachments of a note in the format AttachmentFile::create() expects
+     *
+     * A JSON or XML body has already been through osTicket's parser fixup,
+     * so its entries are [name, type, data (, encoding)]; they are kept as
+     * they are. A form body still carries the API's data-URI form, which is
+     * converted here:
      *
      * API sends:  [{"filename.txt": "data:text/plain;base64,SGVsbG8="}]
      * postNote needs: [["name" => "filename.txt", "type" => "text/plain",
      *                   "data" => "SGVsbG8=", "encoding" => "base64"]]
      *
-     * For ticket creation, ApiJsonDataParser::fixup() does this conversion
-     * internally. For notes we must do it ourselves.
-     *
-     * @param array $attachments Data-URI formatted attachments from API
+     * @param array $attachments Attachments of the request
      * @return array Attachments in osTicket internal format
      */
-    private static function convertDataUriAttachments(array $attachments): array
+    private static function normalizeAttachments(array $attachments): array
     {
         $converted = [];
         foreach ($attachments as $info) {
             if (!is_array($info)) {
                 continue;
             }
+
+            // Already parsed by osTicket: name, type, data
+            if (isset($info['data']) && is_string($info['data'])) {
+                $entry = [
+                    'name' => is_string($info['name'] ?? null) && $info['name'] !== '' ? $info['name'] : 'attachment',
+                    'type' => is_string($info['type'] ?? null) && $info['type'] !== '' ? $info['type'] : 'application/octet-stream',
+                    'data' => $info['data'],
+                ];
+                if (is_string($info['encoding'] ?? null) && $info['encoding'] !== '') {
+                    $entry['encoding'] = $info['encoding'];
+                }
+                $converted[] = $entry;
+                continue;
+            }
+
             // Each element is {"filename": "data:mime;base64,content"}
             $dataUri = reset($info);
             $filename = key($info);
@@ -547,17 +643,14 @@ class ExtendedTicketApiController extends TicketApiController {
     /**
      * Get ticket by number with full details including thread/messages
      *
-     * @param string|int $ticketIdentifier Ticket number (e.g. ABC-123-456) or ID
+     * @param string|int $ticketIdentifier Ticket number (e.g. ABC-123-456)
      * @return array Ticket data with all messages
-     * @throws Exception if ticket not found or permission denied
+     * @throws ApiException 401/403 without key or permission, 404 if the ticket is not found
      */
     public function getTicket(string|int $ticketIdentifier): array
     {
-        // Get API key and check READ permission
-        $key = $this->requireApiKey();
-        $this->permissionChecker->require($key, Permission::ReadTickets, 'tickets');
+        $this->permissionChecker->require($this->requireKey(), Permission::ReadTickets, 'tickets');
 
-        // Delegate to TicketService
         return $this->ticketService->getTicket($ticketIdentifier);
     }
 
@@ -570,14 +663,12 @@ class ExtendedTicketApiController extends TicketApiController {
      *
      * @param int $fileId The file ID from ost_file table
      * @return array {file_id, filename, mime_type, size, content (base64)}
-     * @throws Exception 401 if unauthorized
-     * @throws Exception 403 if file not linked to a ticket attachment
-     * @throws Exception 404 if file not found
+     * @throws ApiException 401/403 without key or permission, 403 if the file
+     *         is no ticket attachment, 404 if it is not found
      */
     public function downloadAttachment(int $fileId): array
     {
-        $key = $this->requireApiKey();
-        $this->permissionChecker->require($key, Permission::ReadTickets, 'attachments');
+        $this->permissionChecker->require($this->requireKey(), Permission::ReadTickets, 'attachments');
 
         require_once __DIR__ . '/../lib/Services/AttachmentService.php';
         $attachmentService = AttachmentService::getInstance();
@@ -588,62 +679,28 @@ class ExtendedTicketApiController extends TicketApiController {
     /**
      * Delete a ticket and all associated data
      *
-     * @param string|int $ticketNumber Ticket number or internal ticket ID
+     * @param string|int $ticketNumber Ticket number
      * @return string Deleted ticket number
-     * @throws Exception 401 if API key lacks delete permission
-     * @throws Exception 404 if ticket not found
-     * @throws Exception 500 if deletion fails
+     * @throws ApiException 401/403 without key or permission, 404 if the ticket is not found
      */
     public function deleteTicket(string|int $ticketNumber): string
     {
-        try {
-            // API key validation with permission check
-            $key = $this->requireApiKey();
-            if (!$key) {
-                throw new Exception('API key not authorized', 401);
-            }
+        $this->permissionChecker->require($this->requireKey(), Permission::DeleteTickets, 'delete tickets');
 
-            $this->permissionChecker->require($key, Permission::DeleteTickets, 'delete tickets');
-
-            // Delegate to TicketService
-            return $this->ticketService->deleteTicket($ticketNumber);
-        } catch (Exception $e) {
-            // Re-throw known exceptions (401, 404) without wrapping
-            if (in_array($e->getCode(), [401, 404], true)) {
-                throw $e;
-            }
-
-            error_log('[API-ENDPOINTS-ERROR] Delete failed for ticket ' . $ticketNumber . ': ' . $e->getMessage());
-            throw new Exception('Failed to delete ticket: ' . $e->getMessage(), 500);
-        }
+        return $this->ticketService->deleteTicket($ticketNumber);
     }
 
     /**
      * Get comprehensive ticket statistics
      *
      * @return array Statistics data structure
-     * @throws Exception with code 401 if API key not authorized
-     * @throws Exception with code 500 if stats aggregation fails
+     * @throws ApiException 401/403 without key or permission
      */
     public function getTicketStats(): array
     {
-        try {
-            $key = $this->requireApiKey();
-            if (!$key) {
-                throw new Exception('API key not authorized', 401);
-            }
-            $this->permissionChecker->require($key, Permission::ReadStats, 'ticket statistics');
+        $this->permissionChecker->require($this->requireKey(), Permission::ReadStats, 'ticket statistics');
 
-            // Delegate to TicketService
-            return $this->ticketService->getTicketStats();
-        } catch (Exception $e) {
-            if ($e->getCode() === 401) {
-                throw $e;
-            }
-
-            error_log('[API-ENDPOINTS-ERROR] Stats aggregation failed: ' . $e->getMessage());
-            throw new Exception('Failed to retrieve ticket statistics: ' . $e->getMessage(), 500);
-        }
+        return $this->ticketService->getTicketStats();
     }
 
     /**
@@ -651,21 +708,18 @@ class ExtendedTicketApiController extends TicketApiController {
      *
      * @param array $params Search parameters
      * @return array Array of tickets (without thread entries for performance)
-     * @throws Exception if permission denied
+     * @throws ApiException 401/403 without key or permission, 400 for an invalid parameter
      */
     public function searchTickets(array $params): array
     {
-        // Get API key and check SEARCH permission
-        $key = $this->requireApiKey();
-        $this->permissionChecker->require($key, Permission::SearchTickets, 'search tickets');
+        $this->permissionChecker->require($this->requireKey(), Permission::SearchTickets, 'search tickets');
 
         foreach (self::SEARCH_PARAMETERS as $name) {
             if (isset($params[$name]) && !is_scalar($params[$name])) {
-                throw new Exception("Invalid value for parameter '$name'", 400);
+                throw new ValidationException("Invalid value for parameter '$name'");
             }
         }
 
-        // Delegate to TicketService
         return $this->ticketService->searchTickets($params);
     }
 
@@ -673,27 +727,12 @@ class ExtendedTicketApiController extends TicketApiController {
      * Get all ticket statuses from database
      *
      * @return array Array of status objects sorted by sort order
-     * @throws Exception with code 401 if API key not authorized
-     * @throws Exception with code 500 if database query fails
+     * @throws ApiException 401/403 without key or permission
      */
     public function getTicketStatuses(): array
     {
-        try {
-            $key = $this->requireApiKey();
-            if (!$key) {
-                throw new Exception('API key not authorized', 401);
-            }
-            $this->permissionChecker->require($key, Permission::ReadStats, 'ticket statistics');
+        $this->permissionChecker->require($this->requireKey(), Permission::ReadStats, 'ticket statistics');
 
-            // Delegate to TicketService
-            return $this->ticketService->getTicketStatuses();
-        } catch (Exception $e) {
-            if ($e->getCode() === 401) {
-                throw $e;
-            }
-
-            error_log('[API-ENDPOINTS-ERROR] Status lookup failed: ' . $e->getMessage());
-            throw new Exception('Failed to retrieve ticket statuses: ' . $e->getMessage(), 500);
-        }
+        return $this->ticketService->getTicketStatuses();
     }
 }

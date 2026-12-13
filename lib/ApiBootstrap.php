@@ -2,9 +2,18 @@
 /**
  * API response helper
  *
- * Shared by the endpoint handlers behind the api dispatcher routes
- * (ApiEndpointHandlers): request body and query parsing, success responses
- * in JSON, XML or plain text, and error responses.
+ * Shared by the plugin's routes (ApiEndpointHandlers and the ticket create
+ * route): query parsing, success responses in JSON, XML or plain text, and
+ * the one error renderer of the plugin. Request bodies are parsed by
+ * ApiRequestParser.
+ *
+ * Errors answer in the format of the request:
+ * - json: {"error":true,"message":"..."}
+ * - xml:  <response><error>true</error><message>...</message></response>
+ * - any other (email): the message as plain text
+ *
+ * The status comes from the exception (ApiEndpoints\Exceptions); any other
+ * error is an internal error (500) whose details go to the server log only.
  *
  * Usage:
  *   ApiBootstrap::forFormat($format)->execute(function () use ($controller, $number) {
@@ -15,15 +24,18 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/XmlHelper.php';
+require_once __DIR__ . '/Exceptions.php';
+
+use ApiEndpoints\Exceptions\ApiException;
 
 class ApiBootstrap
 {
-    private const MAX_JSON_DEPTH = 512;
+    private const INTERNAL_ERROR = 'Internal server error';
 
     private string $format = 'json';
 
     /**
-     * @param string $format Response format (json or xml)
+     * @param string $format Response format (json, xml or email)
      */
     public function __construct(string $format = 'json')
     {
@@ -59,59 +71,6 @@ class ApiBootstrap
             404,
             'This URL is no longer supported. Use the /api/tickets/... endpoints instead.'
         );
-    }
-
-    /**
-     * Parse JSON body from request
-     *
-     * @param bool $required Whether body is required
-     * @return array<string, mixed> Parsed JSON data
-     */
-    public function parseJsonBody(bool $required = true): array
-    {
-        $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
-
-        // Check for JSON content type
-        if (str_contains($contentType, 'application/json')) {
-            $body = $this->readBody();
-
-            try {
-                $data = json_decode($body, true, self::MAX_JSON_DEPTH, JSON_THROW_ON_ERROR);
-
-                if ($data !== null && !is_array($data)) {
-                    self::sendErrorResponse(400, 'JSON body must be an object or an array');
-                }
-
-                if (empty($data) && $required) {
-                    self::sendErrorResponse(400, 'No data provided in JSON body');
-                }
-
-                return $data ?? [];
-            } catch (JsonException $e) {
-                self::sendErrorResponse(400, 'Invalid JSON: ' . $e->getMessage());
-            }
-        }
-
-        // Fallback to POST data
-        if (!empty($_POST)) {
-            return $_POST;
-        }
-
-        if ($required) {
-            self::sendErrorResponse(400, 'No data provided');
-        }
-
-        return [];
-    }
-
-    /**
-     * Raw request body
-     *
-     * @return string
-     */
-    protected function readBody(): string
-    {
-        return (string)file_get_contents('php://input');
     }
 
     /**
@@ -175,27 +134,20 @@ class ApiBootstrap
     public function sendSuccessResponse(mixed $data, int $code = 200): never
     {
         if (is_array($data)) {
-            if ($this->format === 'xml' && class_exists('XmlHelper')) {
-                // XmlHelper::arrayToXml() throws on failure. A failed
-                // conversion must never be sent as a success response, so
-                // surface it through the same error path the rest of the
-                // API uses instead of emitting an empty body with status 200.
-                try {
-                    $xml = XmlHelper::arrayToXml($data, 'response');
-                } catch (Throwable $e) {
-                    self::logError($e);
-                    self::sendErrorResponse(500, 'Internal server error');
+            // A body that cannot be encoded must never be sent as a success
+            // response; it goes through the error path instead
+            try {
+                if ($this->format === 'xml') {
+                    $body = XmlHelper::arrayToXml($data, 'response');
+                    $contentType = 'application/xml';
+                } else {
+                    $body = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                    $contentType = 'application/json';
                 }
-                Http::response($code, $xml, 'application/xml');
-            } else {
-                try {
-                    $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-                } catch (JsonException $e) {
-                    self::logError($e);
-                    self::sendErrorResponse(500, 'Internal server error');
-                }
-                Http::response($code, $json, 'application/json');
+            } catch (Throwable $e) {
+                $this->handleException($e);
             }
+            Http::response($code, $body, $contentType);
         } else {
             Http::response($code, (string)$data, 'text/plain');
         }
@@ -204,11 +156,7 @@ class ApiBootstrap
     }
 
     /**
-     * Handle exception and send appropriate error response
-     *
-     * Client errors (4xx) keep their message. PHP errors, internal server
-     * errors and exceptions without an HTTP status code get a generic message;
-     * their details go to the server log only.
+     * Send the error response for an exception or PHP error
      *
      * @param Throwable $e The exception or error to handle
      * @return never
@@ -216,40 +164,34 @@ class ApiBootstrap
     public function handleException(Throwable $e): never
     {
         [$code, $message] = self::publicError($e);
-        self::sendErrorResponse($code, $message);
+        $this->sendError($code, $message);
     }
 
     /**
      * Status code and message that may be sent to the client for an error
      *
-     * Client errors (4xx) keep their message, and so does 501 (an optional
-     * plugin is not available). PHP errors and other server errors get a
-     * generic message, exceptions without an HTTP status code a generic 400.
-     * Replaced details are written to the server log.
+     * An ApiException keeps its status. Its message is sent for client
+     * errors (4xx) and for server errors marked public; other server errors
+     * get a generic message. Any other exception or PHP error is an
+     * internal error (500) with a generic message. Replaced details are
+     * written to the server log.
      *
      * @param Throwable $e The exception or error
      * @return array{0: int, 1: string} HTTP status code and message
      */
     public static function publicError(Throwable $e): array
     {
-        $code = $e->getCode();
-
-        if ($e instanceof Error) {
+        if (!$e instanceof ApiException) {
             self::logError($e);
-            return [500, 'Internal server error'];
+            return [500, self::INTERNAL_ERROR];
         }
 
-        if (!is_int($code) || $code < 100 || $code > 599) {
+        if (!$e->isPublic()) {
             self::logError($e);
-            return [400, 'Request could not be processed'];
+            return [$e->getStatus(), self::INTERNAL_ERROR];
         }
 
-        if ($code >= 500 && $code !== 501) {
-            self::logError($e);
-            return [$code, 'Internal server error'];
-        }
-
-        return [$code, $e->getMessage()];
+        return [$e->getStatus(), $e->getMessage()];
     }
 
     /**
@@ -270,23 +212,55 @@ class ApiBootstrap
     }
 
     /**
-     * Send error response as JSON and exit
-     *
-     * Returns a JSON object with "error" and "message" fields so that
-     * API clients can reliably parse error details regardless of status code.
+     * Send an error response in the format of the request and exit
      *
      * @param int $code HTTP status code
      * @param string $message Error message
      * @return never
      */
-    public static function sendErrorResponse(int $code, string $message): never
+    public function sendError(int $code, string $message): never
     {
-        $body = json_encode([
-            'error' => true,
-            'message' => $message,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        self::sendErrorResponse($code, $message, $this->format);
+    }
 
-        Http::response($code, $body, 'application/json');
+    /**
+     * Send an error response in the given format and exit
+     *
+     * JSON and XML carry "error" and "message" fields, so clients can read
+     * the error details whatever the status code; email requests get the
+     * message as plain text. A message that cannot be encoded is replaced,
+     * so an error always has a well-formed body.
+     *
+     * @param int $code HTTP status code
+     * @param string $message Error message
+     * @param string $format Format of the request (json, xml or email)
+     * @return never
+     */
+    public static function sendErrorResponse(int $code, string $message, string $format = 'json'): never
+    {
+        switch (strtolower($format)) {
+            case 'xml':
+                try {
+                    $body = XmlHelper::arrayToXml(['error' => 'true', 'message' => $message], 'response');
+                } catch (Throwable $e) {
+                    $body = '<?xml version="1.0"?>' . "\n"
+                        . '<response><error>true</error><message>' . self::INTERNAL_ERROR . '</message></response>';
+                }
+                Http::response($code, $body, 'application/xml');
+                break;
+
+            case 'json':
+                $body = json_encode(
+                    ['error' => true, 'message' => $message],
+                    JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+                );
+                Http::response($code, (string)$body, 'application/json');
+                break;
+
+            default:
+                Http::response($code, $message, 'text/plain');
+        }
+
         exit;
     }
 }

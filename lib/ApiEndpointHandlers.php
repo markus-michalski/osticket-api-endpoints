@@ -8,12 +8,18 @@
  * passes no format when the URL has none, hence the 'json' defaults.
  *
  * Every handler sends the response and ends the request (Http::response()
- * exits). Authentication and permission checks are done by the controllers.
+ * exits), errors included, in the format of the URL. Authentication and
+ * permission checks are done by the controllers; request bodies are read
+ * by ApiRequestParser.
  */
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/ApiBootstrap.php';
+require_once __DIR__ . '/ApiRequestParser.php';
+require_once __DIR__ . '/Exceptions.php';
+
+use ApiEndpoints\Exceptions\ValidationException;
 
 class ApiEndpointHandlers
 {
@@ -44,12 +50,11 @@ class ApiEndpointHandlers
      */
     public function updateTicket(string $number, string $format = 'json'): void
     {
-        $api = ApiBootstrap::forFormat($format);
-        $data = $api->parseJsonBody(required: true);
+        ApiBootstrap::forFormat($format)->execute(function () use ($number, $format) {
+            $data = $this->requestParser()->parse($format, anyXmlRoot: true);
 
-        $api->execute(
-            fn() => $this->ticketController()->update($number, $data)->getNumber()
-        );
+            return $this->ticketController()->update($number, $data)->getNumber();
+        });
     }
 
     /**
@@ -120,19 +125,18 @@ class ApiEndpointHandlers
      */
     public function linkSubticket(string $number, string $format = 'json'): void
     {
-        $api = ApiBootstrap::forFormat($format);
-        $data = $api->parseJsonBody(required: true);
+        ApiBootstrap::forFormat($format)->execute(function () use ($number, $format) {
+            $data = $this->requestParser()->parse($format, anyXmlRoot: true);
 
-        $childNumber = isset($data['childId']) && is_scalar($data['childId'])
-            ? (string)$data['childId']
-            : '';
-        if ($childNumber === '') {
-            ApiBootstrap::sendErrorResponse(400, 'Missing childId in request body');
-        }
+            $childNumber = isset($data['childId']) && is_scalar($data['childId'])
+                ? (string)$data['childId']
+                : '';
+            if ($childNumber === '') {
+                throw new ValidationException('Missing childId in request body');
+            }
 
-        $api->execute(
-            fn() => $this->subticketController()->createLink($number, $childNumber)
-        );
+            return $this->subticketController()->createLink($number, $childNumber);
+        });
     }
 
     /**
@@ -159,15 +163,24 @@ class ApiEndpointHandlers
      * A known URL requested with a method it does not support
      *
      * @param list<string> $allowed Methods the URL supports
+     * @param string $format Format of the URL
      * @return never
      */
-    public function methodNotAllowed(array $allowed): never
+    public function methodNotAllowed(array $allowed, string $format = 'json'): never
     {
         $methods = implode(', ', $allowed);
         if (!headers_sent()) {
             header('Allow: ' . $methods);
         }
-        ApiBootstrap::sendErrorResponse(405, 'Method Not Allowed. Use ' . $methods);
+        ApiBootstrap::sendErrorResponse(405, 'Method Not Allowed. Use ' . $methods, $format);
+    }
+
+    /**
+     * Parser of the request body
+     */
+    protected function requestParser(): ApiRequestParser
+    {
+        return new ApiRequestParser();
     }
 
     protected function ticketController(): ExtendedTicketApiController

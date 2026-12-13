@@ -14,6 +14,10 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../Exceptions.php';
+
+use ApiEndpoints\Exceptions\NotFoundException;
+
 class TicketService
 {
     /**
@@ -21,7 +25,7 @@ class TicketService
      *
      * @param string|int $ticketIdentifier Ticket number (e.g. ABC-123-456)
      * @return array Ticket data with all messages
-     * @throws Exception if ticket not found (404)
+     * @throws NotFoundException if ticket not found (404)
      */
     public function getTicket(string|int $ticketIdentifier): array
     {
@@ -32,7 +36,7 @@ class TicketService
         $ticket = Ticket::lookupByNumber((string)$ticketIdentifier);
 
         if (!$ticket) {
-            throw new Exception('Ticket not found', 404);
+            throw new NotFoundException('Ticket not found');
         }
 
         return $this->buildTicketResponse($ticket);
@@ -185,7 +189,7 @@ class TicketService
      *
      * @param string|int $ticketIdentifier Ticket number
      * @return string Deleted ticket number
-     * @throws Exception 404 if ticket not found, 500 if deletion fails
+     * @throws NotFoundException if ticket not found
      */
     public function deleteTicket(string|int $ticketIdentifier): string
     {
@@ -196,7 +200,7 @@ class TicketService
         $ticket = Ticket::lookupByNumber((string)$ticketIdentifier);
 
         if (!$ticket) {
-            throw new Exception('Ticket not found', 404);
+            throw new NotFoundException('Ticket not found');
         }
 
         // Store ticket data BEFORE deletion (object will be destroyed)
@@ -249,7 +253,7 @@ class TicketService
         $rows = [];
         $result = db_query($sql);
         if (!$result) {
-            throw new Exception('Failed to read ticket statistics', 500);
+            throw new RuntimeException('Failed to read ticket statistics');
         }
         while ($row = db_fetch_array($result)) {
             $rows[] = $row;

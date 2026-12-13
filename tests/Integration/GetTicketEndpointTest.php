@@ -13,7 +13,7 @@ require_once __DIR__ . '/../../controllers/ExtendedTicketApiController.php';
  * - Ticket lookup by ID (fallback)
  * - Thread entries retrieval
  * - Permission checking (can_read_tickets OR canCreateTickets)
- * - Error handling (404, 401)
+ * - Error handling (404, 403)
  * - Response structure validation
  *
  * These tests verify that bugs like wrong lookup method and
@@ -212,12 +212,12 @@ class GetTicketEndpointTest extends TestCase {
     }
 
     /**
-     * Test 401 error when API key lacks READ permission
+     * Test 403 error when API key lacks READ permission
      *
      * Verifies that without can_read_tickets AND without canCreateTickets,
-     * the request is rejected with 401.
+     * the request is rejected with 403.
      */
-    public function testReturns401WhenApiKeyLacksReadPermission(): void {
+    public function testReturns403WhenApiKeyLacksReadPermission(): void {
         // Setup: Create ticket
         $ticket = new Ticket([
             'id' => 123,
@@ -234,11 +234,11 @@ class GetTicketEndpointTest extends TestCase {
         ]);
         API::$mockData['test-key'] = $apiKey;
 
-        // Execute & Assert: Expect 401 exception
+        // Execute & Assert: Expect 403 exception
         $controller = new ExtendedTicketApiController();
 
         $this->expectException(Exception::class);
-        $this->expectExceptionCode(401);
+        $this->expectExceptionCode(403);
         $this->expectExceptionMessage('API key not authorized to read tickets');
 
         $controller->getTicket('781258');
