@@ -1,11 +1,8 @@
 openapi: 3.1.0
 info:
   title: osTicket API Endpoints
-  version: 2.5.0
+  version: 3.0.0
   description: |
-    This reference describes the current development state; the version is
-    the last release and is not raised before the next one.
-
     Extended REST API for osTicket, provided by the **API Endpoints Plugin**.
 
     Extends the built-in osTicket API with:
