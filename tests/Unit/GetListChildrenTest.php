@@ -122,8 +122,6 @@ class GetListChildrenTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin([200, 201]); // Returns child IDs
 
         // Act: Get list of children
         $controller = $this->createSubticketController();
@@ -212,8 +210,6 @@ class GetListChildrenTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin([200, 201]);
 
         // Act: Get list of children
         $controller = $this->createSubticketController();
@@ -315,8 +311,6 @@ class GetListChildrenTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available (returns empty array of children)
-        $this->registerSubticketPlugin([]); // NO CHILDREN
 
         // Act: Get list of children
         $controller = $this->createSubticketController();
@@ -368,8 +362,6 @@ class GetListChildrenTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin([]);
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -416,8 +408,6 @@ class GetListChildrenTest extends TestCase
             ]
         ]);
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin([]);
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -491,8 +481,6 @@ class GetListChildrenTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin([]);
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -555,7 +543,6 @@ class GetListChildrenTest extends TestCase
 
         // Arrange: Plugin returns 3 children, but only 1 exists
         // IDs 201 and 202 are orphaned (don't exist in Ticket::$mockData)
-        $this->registerSubticketPlugin([200, 201, 202]);
 
         // Act: Get list of children
         $controller = $this->createSubticketController();
@@ -613,38 +600,6 @@ class GetListChildrenTest extends TestCase
         return $apiKey;
     }
 
-    /**
-     * Register active Subticket plugin in PluginManager
-     *
-     * @param array $childIds Array of child ticket IDs to return
-     * @return void
-     */
-    private function registerSubticketPlugin(array $childIds = []): void
-    {
-        $mockPlugin = new class ($childIds) {
-            private $childIds;
-
-            public function __construct($childIds)
-            {
-                $this->childIds = $childIds;
-            }
-
-            public function isActive()
-            {
-                return true;
-            }
-            public function getName()
-            {
-                return 'Subticket Plugin';
-            }
-
-            // Mock method for getChildren (will be used in implementation)
-            public function getChildren($parentTicket)
-            {
-                return $this->childIds;
-            }
-        };
-    }
 
     /**
      * Create SubticketApiController instance

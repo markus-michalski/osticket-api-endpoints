@@ -184,20 +184,6 @@ class SubticketTestDataFactory
         };
     }
 
-    /**
-     * Create inactive subticket plugin mock
-     *
-     * @return object Inactive plugin instance
-     */
-    public static function createInactivePlugin(): object
-    {
-        return new class {
-            public function isActive(): bool
-            {
-                return false;
-            }
-        };
-    }
 
     /**
      * Create ticket for testing

@@ -1,7 +1,8 @@
 # API Endpoints Plugin - Release Include File
 # Files to include in release builds; a directory is shipped with everything
-# in it. tests/Release/check-zip.sh (step "Verify Release ZIP Contents" of the CI job package-validation) compares the ZIP
-# with the plugin's runtime files.
+# in it. tests/Release/check-zip.sh (step "Verify Release ZIP Contents" of
+# the CI job package-validation) compares the ZIP with the plugin's runtime
+# files.
 
 # Core plugin files
 plugin.php

@@ -71,7 +71,6 @@ class GetParentTicketTest extends TestCase
     {
         Ticket::$mockData[200] = new Ticket(['id' => 200, 'number' => 'ABC200', 'subject' => 'Child', 'status_id' => 1, 'pid' => 100]);
         $apiKey = $this->createApiKeyWithPermission();
-        $this->registerSubticketPlugin();
         SubticketPlugin::$getParentFailure = new RuntimeException('plugin table missing');
 
         $controller = $this->createSubticketController();
@@ -125,8 +124,6 @@ class GetParentTicketTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Act: Get parent ticket
         $controller = $this->createSubticketController();
@@ -194,8 +191,6 @@ class GetParentTicketTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Act: Get parent ticket
         $controller = $this->createSubticketController();
@@ -283,8 +278,6 @@ class GetParentTicketTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Act: Get parent ticket
         $controller = $this->createSubticketController();
@@ -331,8 +324,6 @@ class GetParentTicketTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -380,8 +371,6 @@ class GetParentTicketTest extends TestCase
             ]
         ]);
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -459,8 +448,6 @@ class GetParentTicketTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -508,8 +495,6 @@ class GetParentTicketTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Act: Get parent ticket
         $controller = $this->createSubticketController();
@@ -560,34 +545,6 @@ class GetParentTicketTest extends TestCase
         return $apiKey;
     }
 
-    /**
-     * Register active Subticket plugin in PluginManager
-     *
-     * @return void
-     */
-    private function registerSubticketPlugin(): void
-    {
-        $mockPlugin = new class {
-            public function isActive()
-            {
-                return true;
-            }
-            public function getName()
-            {
-                return 'Subticket Plugin';
-            }
-
-            // Mock method for getParent (will be used in implementation)
-            public function getParent($childTicket)
-            {
-                $parentId = $childTicket->getPid();
-                if (!$parentId) {
-                    return null;
-                }
-                return Ticket::lookup($parentId);
-            }
-        };
-    }
 
     /**
      * Create SubticketApiController instance

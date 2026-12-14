@@ -96,8 +96,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available with createLink() method
-        $plugin = $this->registerSubticketPluginWithCreateLink();
 
         // Act: Create subticket link
         $controller = $this->createSubticketController();
@@ -162,8 +160,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithCreateLink();
 
         // Act: Create subticket link
         $controller = $this->createSubticketController();
@@ -295,8 +291,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithCreateLink();
 
         // Reset call log before test
         SubticketPlugin::resetCallLog();
@@ -353,8 +347,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithCreateLink();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -393,8 +385,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithCreateLink();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -437,8 +427,6 @@ class CreateSubticketLinkTest extends TestCase
             ]
         ]);
 
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithCreateLink();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -508,8 +496,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithCreateLink();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -541,8 +527,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithCreateLink();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -578,8 +562,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPluginWithCreateLink();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -617,8 +599,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available with hasParent check
-        $plugin = $this->registerSubticketPluginWithHasParent(true, 100);
 
         // Expect Exception (422 instead of 409 because osTicket's Http::response() doesn't support 409)
         $this->expectException(Exception::class);
@@ -658,8 +638,6 @@ class CreateSubticketLinkTest extends TestCase
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available with hasParent check (different parent)
-        $plugin = $this->registerSubticketPluginWithHasParent(true, 150);
 
         // Expect Exception (422 instead of 409 because osTicket's Http::response() doesn't support 409)
         $this->expectException(Exception::class);
@@ -741,123 +719,7 @@ class CreateSubticketLinkTest extends TestCase
         return $apiKey;
     }
 
-    /**
-     * Register active Subticket plugin with createLink method
-     *
-     * @param array|null $callLog Optional reference to array for tracking method calls
-     * @return object Mock plugin instance
-     */
-    private function registerSubticketPluginWithCreateLink(?array &$callLog = null): object
-    {
-        $mockPlugin = new class ($callLog) {
-            private $callLog;
 
-            public function __construct(?array &$callLog = null)
-            {
-                $this->callLog = &$callLog;
-            }
-
-            public function isActive()
-            {
-                return true;
-            }
-
-            public function getName()
-            {
-                return 'Subticket Plugin';
-            }
-
-            // Mock method for hasParent
-            public function hasParent($childTicket)
-            {
-                return $childTicket->getPid() !== null;
-            }
-
-            // Mock method for getParent
-            public function getParent($childTicket)
-            {
-                $parentId = $childTicket->getPid();
-                if (!$parentId) {
-                    return null;
-                }
-                return Ticket::lookup($parentId);
-            }
-
-            // Mock method for createLink (NEW)
-            public function createLink($parentTicket, $childTicket)
-            {
-                // Track method call if callLog provided
-                if ($this->callLog !== null) {
-                    $this->callLog[] = [
-                        'parent_id' => $parentTicket->getId(),
-                        'child_id' => $childTicket->getId(),
-                    ];
-                }
-
-                // Simulate link creation by setting pid (use setter method)
-                $childTicket->setPid($parentTicket->getId());
-            }
-        };
-
-
-        return $mockPlugin;
-    }
-
-    /**
-     * Register active Subticket plugin with hasParent check
-     *
-     * @param bool $hasParent Whether child has parent
-     * @param int|null $existingParentId Existing parent ID
-     * @return object Mock plugin instance
-     */
-    private function registerSubticketPluginWithHasParent(bool $hasParent, ?int $existingParentId = null): object
-    {
-        $mockPlugin = new class ($hasParent, $existingParentId) {
-            private $hasParent;
-            private $existingParentId;
-
-            public function __construct(bool $hasParent, ?int $existingParentId = null)
-            {
-                $this->hasParent = $hasParent;
-                $this->existingParentId = $existingParentId;
-            }
-
-            public function isActive()
-            {
-                return true;
-            }
-
-            public function getName()
-            {
-                return 'Subticket Plugin';
-            }
-
-            // Mock method for hasParent
-            public function hasParent($childTicket)
-            {
-                return $this->hasParent;
-            }
-
-            // Mock method for getParent
-            public function getParent($childTicket)
-            {
-                if (!$this->hasParent || !$this->existingParentId) {
-                    return null;
-                }
-                return Ticket::lookup($this->existingParentId);
-            }
-
-            // Mock method for createLink
-            public function createLink($parentTicket, $childTicket)
-            {
-                // Should not be called if hasParent returns true
-                throw new Exception('Cannot create link - child already has parent');
-            }
-        };
-
-
-        return $mockPlugin;
-    }
 
     /**
      * Create SubticketApiController instance

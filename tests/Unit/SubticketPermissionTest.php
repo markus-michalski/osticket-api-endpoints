@@ -24,9 +24,6 @@ class SubticketPermissionTest extends TestCase
         API::$mockData = [];
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
-
-        // Reset PluginManager
-        $pluginManager = PluginManager::getInstance();
     }
 
     protected function tearDown(): void

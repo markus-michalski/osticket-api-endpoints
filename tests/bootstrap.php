@@ -98,16 +98,6 @@ if (!defined('API_KEY_TABLE')) {
 if (!class_exists('PluginManager')) {
     class PluginManager
     {
-        private static $instance;
-
-        public static function getInstance()
-        {
-            if (!self::$instance) {
-                self::$instance = new self();
-            }
-            return self::$instance;
-        }
-
         /**
          * Mirrors osTicket's real PluginManager::allActive() (class.plugin.php),
          * which SubticketApiController::getSubticketPlugin() now calls to
