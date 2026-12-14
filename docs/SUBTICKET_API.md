@@ -4,7 +4,7 @@ API endpoints for managing parent-child relationships between tickets (subticket
 
 ## Requirements
 
-- API key with the `can_manage_subtickets` permission; the endpoints that return ticket data (get parent, list children, create link, unlink) also need `can_read_tickets`
+- API key with the `can_manage_subtickets` permission; get parent and list children also need `can_read_tickets`; create link and unlink need only `can_manage_subtickets`
 - [Subticket Manager Plugin](https://github.com/clonemeagain/plugin-subticket) installed and active
 
 ## Endpoints
@@ -118,7 +118,7 @@ Creates a parent-child relationship between two tickets.
 
 **Error Codes:**
 - `400` - Invalid ticket IDs or self-link attempt
-- `403` - API key not authorized (permission or department access)
+- `403` - API key not authorized
 - `404` - Parent or child ticket not found
 - `422` - Child already has a parent
 - `500` - Subticket plugin not available (with this message)
@@ -127,7 +127,6 @@ Creates a parent-child relationship between two tickets.
 - Parent and child must not be the same ticket
 - The child must not have a parent yet
 - Both tickets must exist
-- The API key needs access to the departments of both tickets
 
 ---
 
@@ -157,7 +156,7 @@ No request body.
 
 **Error Codes:**
 - `400` - Invalid child ticket ID
-- `403` - API key not authorized (permission or department access)
+- `403` - API key not authorized
 - `404` - Child ticket not found or child has no parent
 - `500` - Subticket plugin not available (with this message)
 
@@ -279,15 +278,6 @@ curl -X DELETE "$apiUrl/tickets/$child/parent.json" \
   -H "X-API-Key: $apiKey"
 ```
 
-## Department-level authorization
-
-When API keys are restricted to departments:
-
-- The key needs access to **both** ticket departments (parent and child)
-- Create link: access to the parent's department AND the child's department
-- Unlink: access to the child's department
-- Without access the answer is `403`
-
 ## XML format
 
 All endpoints answer in XML for URLs ending in `.xml`; for example:
@@ -319,8 +309,7 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 ## Security
 
 - **API key:** sent in the `X-API-Key` header
-- **Permissions:** `can_manage_subtickets` required (plus `can_read_tickets`, see Requirements)
-- **Department access:** checked for API keys restricted to departments
+- **Permissions:** `can_manage_subtickets` required (plus `can_read_tickets` for get parent and list children)
 - **Input validation:** every ticket number is validated
 - **JSON decoding:** a body that is not valid JSON is answered with `400`
 - **XML output:** element content is escaped
@@ -338,7 +327,7 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 
 ### 403 Forbidden
 
-**Cause:** the API key lacks the `can_manage_subtickets` or `can_read_tickets` permission, or has no access to a ticket's department
+**Cause:** the API key lacks the `can_manage_subtickets` permission, or `can_read_tickets` on get parent or list children
 
 **Fix:**
 1. Admin Panel → Manage → API Keys

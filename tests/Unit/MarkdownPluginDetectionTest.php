@@ -51,7 +51,6 @@ class MarkdownPluginDetectionTest extends TestCase
                 return true;
             }
         };
-        PluginManager::getInstance()->registerPlugin('markdown-support', $activePlugin);
         PluginManager::$extraActive = [$activePlugin];
 
         $this->assertFalse($this->createController()->isMarkdownPluginActive());

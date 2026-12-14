@@ -91,11 +91,14 @@ if (!class_exists('PluginConfig')) {
     }
 }
 
+if (!defined('API_KEY_TABLE')) {
+    define('API_KEY_TABLE', 'ost_api_key');
+}
+
 if (!class_exists('PluginManager')) {
     class PluginManager
     {
         private static $instance;
-        private $plugins = [];
 
         public static function getInstance()
         {
@@ -103,16 +106,6 @@ if (!class_exists('PluginManager')) {
                 self::$instance = new self();
             }
             return self::$instance;
-        }
-
-        public function getPlugin($id)
-        {
-            return $this->plugins[$id] ?? null;
-        }
-
-        public function registerPlugin($id, $plugin)
-        {
-            $this->plugins[$id] = $plugin;
         }
 
         /**

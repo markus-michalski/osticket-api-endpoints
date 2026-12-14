@@ -3,15 +3,15 @@
     <description>PSR-12, with the exceptions an osTicket plugin needs</description>
 
     <file>.</file>
-    <exclude-pattern>*/vendor/*</exclude-pattern>
-    <exclude-pattern>*/dist/*</exclude-pattern>
-    <exclude-pattern>*/.claude/*</exclude-pattern>
-    <exclude-pattern>*/.phpunit.cache/*</exclude-pattern>
-    <exclude-pattern>*/coverage/*</exclude-pattern>
-    <exclude-pattern>*/.osticket/*</exclude-pattern>
-    <exclude-pattern>*/.phpstan.cache/*</exclude-pattern>
+    <exclude-pattern type="relative">^vendor/</exclude-pattern>
+    <exclude-pattern type="relative">^dist/</exclude-pattern>
+    <exclude-pattern type="relative">^\.claude/</exclude-pattern>
+    <exclude-pattern type="relative">^\.phpunit\.cache/</exclude-pattern>
+    <exclude-pattern type="relative">^coverage/</exclude-pattern>
+    <exclude-pattern type="relative">^\.osticket/</exclude-pattern>
+    <exclude-pattern type="relative">^\.phpstan\.cache/</exclude-pattern>
     <!-- A copy of osTicket's own dispatcher, kept as close to core as possible -->
-    <exclude-pattern>*/tests/fixtures/OsTicketDispatcher.php</exclude-pattern>
+    <exclude-pattern type="relative">^tests/fixtures/OsTicketDispatcher\.php$</exclude-pattern>
 
     <arg name="extensions" value="php"/>
     <arg name="colors"/>

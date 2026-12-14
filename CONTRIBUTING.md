@@ -35,10 +35,6 @@ openapi.yaml, docs/           # API reference
 tests/                        # Unit, Integration, Smoke, Release and PHPStan helpers
 ```
 
-The plugin is installed and released from the `osticket-plugins` monorepo
-(`/include/plugins/api-endpoints`); `plugin.php` and the README link there. This
-repository is where it is developed and tested.
-
 ### Adding a New API Endpoint
 
 1. Add the route in `lib/ApiEndpointRoutes.php` and its handler in `lib/ApiEndpointHandlers.php`

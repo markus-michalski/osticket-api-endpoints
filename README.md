@@ -11,17 +11,17 @@ Extends osTicket's REST API with powerful endpoints for advanced ticket manageme
 - Granular API Key Permissions per endpoint
 - Name-Based Filters (human-readable names instead of IDs)
 - No Core Modifications (Signal-based architecture, update-safe)
-- Unit, integration and smoke tests against a real osTicket 1.18.5
+- Unit and integration tests, plus a smoke test against a real osTicket 1.18.5
 
 ## Requirements
 
 - osTicket **1.18.x**
 - PHP **8.3, 8.4 or 8.5**
-- **Optional**: [Markdown Support Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/markdown-support) for Markdown rendering
+- **Optional**: [Markdown Support Plugin](https://github.com/markus-michalski/osticket-markdown-support) for Markdown rendering
 
 ## Installation
 
-1. Download the latest release from [Releases](https://github.com/markus-michalski/osticket-plugins/releases)
+1. Download the latest release from [Releases](https://github.com/markus-michalski/osticket-api-endpoints/releases)
 2. Upload the `api-endpoints` folder to `/include/plugins/` on your osTicket server
 3. Enable in **Admin Panel > Manage > Plugins**
 

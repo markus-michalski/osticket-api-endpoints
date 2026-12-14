@@ -587,8 +587,6 @@ class GetParentTicketTest extends TestCase
                 return Ticket::lookup($parentId);
             }
         };
-
-        PluginManager::getInstance()->registerPlugin('subticket', $mockPlugin);
     }
 
     /**

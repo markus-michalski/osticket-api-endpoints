@@ -644,8 +644,6 @@ class GetListChildrenTest extends TestCase
                 return $this->childIds;
             }
         };
-
-        PluginManager::getInstance()->registerPlugin('subticket', $mockPlugin);
     }
 
     /**

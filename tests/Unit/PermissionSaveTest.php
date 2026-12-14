@@ -7,10 +7,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-if (!defined('API_KEY_TABLE')) {
-    define('API_KEY_TABLE', 'ost_api_key');
-}
-
 require_once __DIR__ . '/../../config.php';
 
 /**

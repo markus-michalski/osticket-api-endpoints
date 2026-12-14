@@ -43,7 +43,7 @@ class CreateTicketWithDepartmentTest extends TestCase
 
         // Create controller
         require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
-        $this->controller = new ExtendedTicketApiController($this->mockApiKey);
+        $this->controller = new ExtendedTicketApiController(null);
     }
 
     /**

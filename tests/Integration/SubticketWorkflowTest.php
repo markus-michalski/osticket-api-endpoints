@@ -57,7 +57,6 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase
 
         // Create active plugin
         $this->plugin = SubticketTestDataFactory::createActivePlugin();
-        PluginManager::getInstance()->registerPlugin('subticket', $this->plugin);
 
         // Create controller instance
         $this->controller = new SubticketApiController();
@@ -76,9 +75,6 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
         TicketStatus::$mockData = [];
-
-        // Reset plugin registry
-        PluginManager::getInstance()->registerPlugin('subticket', null);
     }
 
     /**

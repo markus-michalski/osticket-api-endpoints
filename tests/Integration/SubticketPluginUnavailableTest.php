@@ -192,9 +192,9 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase
     #[Test]
     public function testInactivePluginTreatedAsUnavailable(): void
     {
-        // Register inactive plugin
-        $inactivePlugin = SubticketTestDataFactory::createInactivePlugin();
-        PluginManager::getInstance()->registerPlugin('subticket', $inactivePlugin);
+        // An inactive plugin is not in PluginManager::allActive(): the stand-in
+        // reports SubticketPlugin only while $mockEnabled is true
+        SubticketPlugin::$mockEnabled = false;
 
         // Create ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);

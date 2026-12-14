@@ -799,7 +799,6 @@ class CreateSubticketLinkTest extends TestCase
             }
         };
 
-        PluginManager::getInstance()->registerPlugin('subticket', $mockPlugin);
 
         return $mockPlugin;
     }
@@ -856,7 +855,6 @@ class CreateSubticketLinkTest extends TestCase
             }
         };
 
-        PluginManager::getInstance()->registerPlugin('subticket', $mockPlugin);
 
         return $mockPlugin;
     }
