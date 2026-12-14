@@ -201,15 +201,20 @@ class ApiEndpointsPlugin extends Plugin {
             // - 'email': its raw body is consumed by the core create() path
             //   (parent::create('email')), which must still read php://input.
             // - form-encoded and multipart bodies: PHP has already put them in
-            //   $_POST.
+            //   $_POST. A form-encoded body that is JSON or XML is parsed
+            //   (see ApiRequestParser::isFormBody()); it replaces what PHP's
+            //   form parsing made of it.
             //
             // Core validation runs only after the plugin's checks below: the
             // body still contains the plugin's own keys, which core would log
             // as unexpected data, and core validation stores attachments.
             $bodyParsed = false;
-            if (strcasecmp($format, 'email') !== 0 && !ApiRequestParser::isFormBody()) {
-                $_POST = array_merge($_POST, $this->requestParser()->parse($format, false));
-                $bodyParsed = true;
+            if (strcasecmp($format, 'email') !== 0) {
+                $parser = $this->requestParser();
+                if (!$parser->isFormBody($format)) {
+                    $_POST = $parser->parse($format, false);
+                    $bodyParsed = true;
+                }
             }
 
             // 1. Validate format parameter (if provided)

@@ -7,6 +7,7 @@
  * way (ValidationException, 400):
  *
  * - form-encoded and multipart bodies: PHP has already put them in $_POST
+ *   (a form-encoded body that is JSON or XML is none, see isFormBody())
  * - otherwise the URL's format decides, as in osTicket's own create route:
  *   .json is decoded here and then passed through osTicket's JSON fixup
  *   (attachments given as data URIs become name/type/data entries); .xml
@@ -20,7 +21,8 @@
  * response and an unhelpful message ("No errors"). Email bodies are left to
  * osTicket's create path, which reads php://input itself.
  *
- * php://input can be read once; parse a request only once.
+ * php://input is read at most once per parser; parse a request with one
+ * parser only.
  */
 
 declare(strict_types=1);
@@ -45,6 +47,8 @@ class ApiRequestParser
     /** @var Closure(): string */
     private Closure $readBody;
 
+    private ?string $body = null;
+
     /**
      * @param Closure(): string|null $readBody Source of the raw body (php://input by default)
      */
@@ -54,17 +58,36 @@ class ApiRequestParser
     }
 
     /**
-     * Whether the request body is form-encoded or multipart
+     * Whether the request body is a form, which PHP has put in $_POST
      *
-     * PHP parses such bodies into $_POST itself; php://input then holds no
-     * JSON or XML.
+     * A multipart body always is. A form-encoded content type is also what
+     * curl sends for a body when the client names no content type, osTicket's
+     * own sample client (scripts/api_ticket_create.php) among them, and
+     * osTicket's create route reads such a body in the URL's format. So a
+     * form-encoded body that looks like the URL's format is read in that
+     * format: JSON starts with { or [, XML with <. A form field never starts
+     * that way: its name comes first, and form encoding escapes <.
+     *
+     * @param string $format Format of the URL (json or xml)
      */
-    public static function isFormBody(): bool
+    public function isFormBody(string $format): bool
     {
         $contentType = strtolower(trim((string)($_SERVER['CONTENT_TYPE'] ?? '')));
 
-        return str_starts_with($contentType, 'application/x-www-form-urlencoded')
-            || str_starts_with($contentType, 'multipart/form-data');
+        if (str_starts_with($contentType, 'multipart/form-data')) {
+            return true;
+        }
+        if (!str_starts_with($contentType, 'application/x-www-form-urlencoded')) {
+            return false;
+        }
+
+        $first = substr(ltrim($this->body()), 0, 1);
+
+        return match (strtolower($format)) {
+            'json' => $first !== '{' && $first !== '[',
+            'xml' => $first !== '<',
+            default => true,
+        };
     }
 
     /**
@@ -80,12 +103,12 @@ class ApiRequestParser
      */
     public function parse(string $format, bool $required = true, bool $anyXmlRoot = false): array
     {
-        if (self::isFormBody()) {
+        if ($this->isFormBody($format)) {
             $data = $_POST;
         } else {
             $data = match (strtolower($format)) {
-                'json' => $this->parseJson(($this->readBody)()),
-                'xml' => $this->parseXml(($this->readBody)()),
+                'json' => $this->parseJson($this->body()),
+                'xml' => $this->parseXml($this->body()),
                 default => throw new ApiException('Unsupported data format', 415),
             };
             if ($anyXmlRoot && strtolower($format) === 'xml') {
@@ -98,6 +121,14 @@ class ApiRequestParser
         }
 
         return $data;
+    }
+
+    /**
+     * The raw request body, read on first use
+     */
+    private function body(): string
+    {
+        return $this->body ??= ($this->readBody)();
     }
 
     /**
