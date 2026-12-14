@@ -20,7 +20,7 @@ set -euo pipefail
 php_version="${1:-8.3}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-path_hash="$(printf '%s' "$root" | sha1sum | cut -c1-8)"
+path_hash="$(printf '%s' "$root" | cksum | cut -d' ' -f1)"
 project="${SMOKE_PROJECT:-osticket-api-endpoints-smoke-php${php_version//./}-${path_hash}}"
 plugin_dir="include/plugins/api-endpoints"
 
@@ -39,6 +39,8 @@ finish() {
     fi
     if [ "${SMOKE_KEEP:-0}" != "1" ]; then
         "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+    else
+        echo "Stack kept: docker compose -p $project -f $here/compose.yml down -v" >&2
     fi
     exit "$status"
 }

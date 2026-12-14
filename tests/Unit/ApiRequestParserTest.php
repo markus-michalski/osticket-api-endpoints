@@ -104,6 +104,23 @@ class ApiRequestParserTest extends TestCase
         $this->assertSame(1, $reads, 'only the format check reads the body');
     }
 
+    /**
+     * osTicket's dispatcher removes `_method` from $_POST once it has made a
+     * PATCH of the POST; the body still holds it, and it is no data
+     */
+    #[Test]
+    public function theMethodOverrideFieldIsNoData(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_POST = [];
+
+        $this->assertRejected('No data provided', fn() => $this->parser('_method=PATCH')->parse('json'));
+        $this->assertSame(
+            ['note' => 'Hi'],
+            $this->parser('_method=PUT&note=Hi')->parse('json')
+        );
+    }
+
     #[Test]
     public function anEmptyMultipartBodyIsNoData(): void
     {

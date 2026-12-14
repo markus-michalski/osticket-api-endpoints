@@ -148,6 +148,9 @@ class ApiRequestParser
         }
 
         parse_str($this->body(), $fields);
+        // osTicket's dispatcher has taken the method override out of $_POST
+        // and turned the request into the method it names
+        unset($fields['_method']);
 
         return $fields;
     }
