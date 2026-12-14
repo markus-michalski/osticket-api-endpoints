@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Nothing yet
+- A smoke test against a real osTicket 1.18.5 (`tests/Smoke/run.sh [php-version]`, or `composer test:smoke`): it installs osTicket and the plugin from the working tree in Docker and calls ticket create, get, update, search, delete, statistics and statuses over HTTP in JSON and XML, including the API key checks, the error format, a wrong method, leftover scripts of older versions and their removal on upgrade, and disabling and uninstalling the plugin. CI runs it on PHP 8.2, 8.3 and 8.4. Attachment download is not part of it, and the subticket endpoints only with their answer when the Subticket Manager plugin is missing. (#36, #26)
 
 ### Changed
 - **BREAKING:** All endpoints are now routes of osTicket's API dispatcher (`api/http.php`) instead of scripts copied into osTicket's `/api/` directory, so their URLs changed. The old script URLs are no longer supported; a script copy that could not be removed answers `404` with a pointer to the new URLs. New URLs (`.json` or `.xml`; for search, stats and statuses the extension is optional): (#17)
