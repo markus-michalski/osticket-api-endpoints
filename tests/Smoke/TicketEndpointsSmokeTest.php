@@ -51,6 +51,29 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
     }
 
     #[Test]
+    public function markdownIsRefusedWhileTheRequiredMarkdownPluginIsMissing(): void
+    {
+        // This osTicket has no Markdown Support plugin
+        self::pluginAction('set-config', 'require_markdown_plugin', '1');
+        try {
+            $response = self::request('POST', '/tickets.json', self::keyWithAllPermissions(), json_encode([
+                'alert' => false,
+                'autorespond' => false,
+                'name' => 'Smoke Tester',
+                'email' => 'smoke.tester@example.com',
+                'subject' => self::uniqueSubject('Markdown required'),
+                'message' => '**Created** by the smoke test.',
+                'format' => 'markdown',
+            ], JSON_THROW_ON_ERROR));
+        } finally {
+            self::pluginAction('set-config', 'require_markdown_plugin', '0');
+        }
+
+        self::assertJsonError(400, $response);
+        $this->assertSame('Markdown Support plugin is required but not active', $response->json()['message']);
+    }
+
+    #[Test]
     public function createFromXmlReturns201WithTheTicketNumber(): void
     {
         $subject = self::uniqueSubject('Create XML');

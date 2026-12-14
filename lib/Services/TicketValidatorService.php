@@ -31,7 +31,6 @@ use ApiEndpoints\Exceptions\ValidationException;
 use DateTime;
 use Dept;
 use Exception;
-use PluginManager;
 use Priority;
 use SLA;
 use Staff;
@@ -436,21 +435,15 @@ class TicketValidatorService
     /**
      * Check if Markdown Support Plugin is active
      *
+     * The plugin declares MarkdownThreadEntryBody in its bootstrap() only
+     * while it is active and its "enabled" setting is on; without that class
+     * osTicket cannot store a Markdown body, whatever the plugin table says.
+     *
      * @return bool True if plugin is active
      */
     public function isMarkdownPluginActive(): bool
     {
-        // Method 1: Check if MarkdownThreadEntryBody class exists (preferred, faster)
-        if (class_exists('MarkdownThreadEntryBody')) {
-            return true;
-        }
-
-        // Method 2: Check via PluginManager
-        $markdownPlugin = PluginManager::getInstance()->getPlugin('markdown-support');
-
-        return $markdownPlugin
-            && method_exists($markdownPlugin, 'isActive')
-            && $markdownPlugin->isActive();
+        return class_exists('MarkdownThreadEntryBody');
     }
 
     /**
