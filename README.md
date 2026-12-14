@@ -16,7 +16,7 @@ Extends osTicket's REST API with powerful endpoints for advanced ticket manageme
 ## Requirements
 
 - osTicket **1.18.x**
-- PHP **8.1+**
+- PHP **8.3, 8.4 or 8.5**
 - **Optional**: [Markdown Support Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/markdown-support) for Markdown rendering
 
 ## Installation

@@ -10,15 +10,17 @@
         }
     ],
     "require": {
-        "php": ">=8.1"
+        "php": ">=8.3"
     },
     "require-dev": {
+        "nikic/php-parser": "^5.0",
+        "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^11.5.50",
-        "nikic/php-parser": "^5.0"
+        "squizlabs/php_codesniffer": "^4.0"
     },
     "config": {
         "platform": {
-            "php": "8.2.0"
+            "php": "8.3.0"
         },
         "sort-packages": true
     },
@@ -35,6 +37,13 @@
             "Composer\\Config::disableProcessTimeout",
             "tests/Smoke/run.sh"
         ],
-        "test:coverage": "phpunit --coverage-html coverage"
+        "test:coverage": "phpunit --coverage-html coverage",
+        "analyse": [
+            "tests/phpstan/osticket-source.sh",
+            "phpstan analyse --memory-limit=2G"
+        ],
+        "cs": "phpcs",
+        "cs:fix": "phpcbf",
+        "check:release": "tests/Release/check-zip.sh"
     }
 }

@@ -1,0 +1,25 @@
+includes:
+    - phpstan-baseline.neon
+
+parameters:
+    level: 6
+    phpVersion:
+        min: 80300
+        max: 80599
+    paths:
+        - plugin.php
+        - class.ApiEndpointsPlugin.php
+        - config.php
+        - controllers
+        - lib
+    # osTicket's own classes, functions and table constants, read (not run)
+    # from the release tests/phpstan/osticket-source.sh downloads
+    scanDirectories:
+        - .osticket/upload/include
+    scanFiles:
+        - .osticket/upload/bootstrap.php
+        - tests/phpstan/stubs.php
+    # osTicket's ORM models expose their table columns as magic properties
+    universalObjectCratesClasses:
+        - VerySimpleModel
+    tmpDir: .phpstan.cache

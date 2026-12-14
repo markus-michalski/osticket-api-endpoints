@@ -8,6 +8,8 @@
     <exclude-pattern>*/.claude/*</exclude-pattern>
     <exclude-pattern>*/.phpunit.cache/*</exclude-pattern>
     <exclude-pattern>*/coverage/*</exclude-pattern>
+    <exclude-pattern>*/.osticket/*</exclude-pattern>
+    <exclude-pattern>*/.phpstan.cache/*</exclude-pattern>
     <!-- A copy of osTicket's own dispatcher, kept as close to core as possible -->
     <exclude-pattern>*/tests/fixtures/OsTicketDispatcher.php</exclude-pattern>
 

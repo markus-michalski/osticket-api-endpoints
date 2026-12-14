@@ -1,0 +1,373 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property Dispatcher\:\:\$urls\.$#'
+			identifier: property.notFound
+			count: 2
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''PluginManager'' and ''getInfoForPath'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:addColumnIfNotExists\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:bootstrap\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:checkVersion\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:disable\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:enable\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:extendApiKeyTable\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:isSingleton\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:onApiRequest\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Method ApiEndpointsPlugin\:\:performUpdate\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Property ApiEndpointsPlugin\:\:\$cached_config has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Property ApiEndpointsPlugin\:\:\$config_class has no type specified\.$#'
+			identifier: missingType.property
+			count: 1
+			path: class.ApiEndpointsPlugin.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''Plugin'' and ''translate'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: config.php
+
+		-
+			message: '#^Method ApiEndpointsConfig\:\:getOptions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: config.php
+
+		-
+			message: '#^Method ApiEndpointsConfig\:\:pre_save\(\) has parameter \$config with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: config.php
+
+		-
+			message: '#^Method ApiEndpointsConfig\:\:pre_save\(\) has parameter \$errors with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: config.php
+
+		-
+			message: '#^Method ApiEndpointsConfig\:\:translate\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: config.php
+
+		-
+			message: '#^Method FreeTextField@anonymous/config\.php\:98\:\:getConfiguration\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: config.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ApiKeyWildcardPlugin and ''getActiveInstances'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Ticket and ''setPid'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Cannot call method save\(\) on class\-string\|object\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:checkUpdate\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:create\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:create\(\) has parameter \$format with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:createTicket\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:downloadAttachment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:exerr\(\) has parameter \$error with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:getTicket\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:getTicketStats\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:getTicketStatuses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:normalizeAttachments\(\) has parameter \$attachments with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:normalizeAttachments\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:postInternalNote\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:requireApiKey\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:scalarParam\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:searchTickets\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:searchTickets\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:setTicketFields\(\) has parameter \$changes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\ExtendedTicketApiController\:\:update\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/ExtendedTicketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\SubticketApiController\:\:createLink\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/SubticketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\SubticketApiController\:\:formatTicketData\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/SubticketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\SubticketApiController\:\:getList\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/SubticketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\SubticketApiController\:\:getParent\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/SubticketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Controllers\\SubticketApiController\:\:unlinkChild\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controllers/SubticketApiController.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-falsy\-string and ''0'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 5
+			path: lib/Controllers/SubticketApiController.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\AttachmentService\:\:downloadAttachment\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/AttachmentService.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Ticket and ''getChildren'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:buildSearchResultItem\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:buildStatsFromRows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:buildTicketResponse\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:getChildTicketIds\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:getThreadEntries\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:getTicket\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:getTicketStats\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:getTicketStatuses\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:searchTickets\(\) has parameter \$params with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Method ApiEndpoints\\Services\\TicketService\:\:searchTickets\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{staff_id\: int\<1, max\>, staff_name\: string, total\: int, departments\: array\<string, array\{open\: int, closed\: int, overdue\: int\}\>\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Services/TicketService.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Staff and ''getDepartments'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: lib/Services/TicketValidatorService.php
+
+		-
+			message: '#^Method ApiEndpoints\\XmlHelper\:\:arrayToXml\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/XmlHelper.php
+
+		-
+			message: '#^Method ApiEndpoints\\XmlHelper\:\:arrayToXmlRecursive\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/XmlHelper.php
