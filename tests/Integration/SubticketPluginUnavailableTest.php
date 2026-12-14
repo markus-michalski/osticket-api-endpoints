@@ -8,11 +8,13 @@
  * - Installed but returns null
  *
  * Expected: ALL endpoints return 500 with the plugin's message
- *
- * @group integration
  */
 
 use ApiEndpoints\Controllers\SubticketApiController;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
+
+#[Group('integration')]
 class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
 
     /**
@@ -76,9 +78,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * Expected:
      * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
-     *
-     * @test
      */
+    #[Test]
     public function testGetParentWithoutPlugin(): void {
         // Create child ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
@@ -103,9 +104,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * Expected:
      * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
-     *
-     * @test
      */
+    #[Test]
     public function testGetListWithoutPlugin(): void {
         // Create parent ticket
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
@@ -130,9 +130,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * Expected:
      * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
-     *
-     * @test
      */
+    #[Test]
     public function testCreateLinkWithoutPlugin(): void {
         // Create tickets
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
@@ -158,9 +157,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * Expected:
      * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
-     *
-     * @test
      */
+    #[Test]
     public function testUnlinkChildWithoutPlugin(): void {
         // Create child ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
@@ -183,9 +181,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      *
      * Expected:
      * - Same 500 error as with null plugin
-     *
-     * @test
      */
+    #[Test]
     public function testInactivePluginTreatedAsUnavailable(): void {
         // Register inactive plugin
         $inactivePlugin = SubticketTestDataFactory::createInactivePlugin();

@@ -19,7 +19,7 @@ composer install
 - **Language:** PHP 8.1+
 - **Standard:** PSR-12
 - **Comments:** English
-- **Testing:** PHPUnit 10/11 with PHP 8 attributes (`#[Test]`, `#[CoversClass]`, `#[DataProvider]`)
+- **Testing:** PHPUnit 11 with PHP 8 attributes (`#[Test]`, `#[CoversClass]`, `#[DataProvider]`); doc-comment annotations are not used. The suite fails on deprecations and skipped tests and must pass in any order (`vendor/bin/phpunit --order-by=random`)
 
 ## Architecture
 
