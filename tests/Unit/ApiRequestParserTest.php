@@ -52,7 +52,8 @@ class ApiRequestParserTest extends TestCase
         $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded; charset=UTF-8';
         $_POST = ['childId' => '100011'];
 
-        $this->assertSame(['childId' => '100011'], $this->parser('ignored')->parse('json'));
+        $this->assertSame(['childId' => '100011'], $this->parser('childId=100011')->parse('json'));
+        $this->assertSame(['childId' => '100011'], $this->parser('childId=100011')->parse('xml'));
     }
 
     #[Test]
@@ -60,8 +61,156 @@ class ApiRequestParserTest extends TestCase
     {
         $_SERVER['CONTENT_TYPE'] = 'multipart/form-data; boundary=x';
         $_POST = ['note' => 'Hi'];
+        $reads = 0;
+        $parser = new ApiRequestParser(function () use (&$reads): string {
+            $reads++;
+            return '{"note":"not read"}';
+        });
 
-        $this->assertSame(['note' => 'Hi'], $this->parser('')->parse('xml'));
+        $this->assertTrue($parser->isFormBody('json'));
+        $this->assertSame(['note' => 'Hi'], $parser->parse('json'));
+        $this->assertSame(0, $reads, 'a multipart body is never read');
+    }
+
+    /**
+     * PHP fills $_POST for POST only: a form on PATCH or PUT (which
+     * openapi.yaml lists for update) arrives only in the body
+     */
+    #[Test]
+    public function formFieldsOfAPatchRequestComeFromTheBody(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_POST = [];
+
+        $this->assertSame(
+            ['note' => 'Hi there', 'statusId' => '3'],
+            $this->parser('note=Hi%20there&statusId=3')->parse('json')
+        );
+        $this->assertSame(['note' => 'Hi'], $this->parser('note=Hi')->parse('xml'));
+    }
+
+    #[Test]
+    public function formFieldsPhpHasParsedAreNotParsedAgain(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_POST = ['note' => 'from post'];
+        $reads = 0;
+        $parser = new ApiRequestParser(function () use (&$reads): string {
+            $reads++;
+            return 'note=from+body';
+        });
+
+        $this->assertSame(['note' => 'from post'], $parser->parse('json'));
+        $this->assertSame(1, $reads, 'only the format check reads the body');
+    }
+
+    /**
+     * osTicket's dispatcher removes `_method` from $_POST once it has made a
+     * PATCH of the POST; the body still holds it, and it is no data
+     */
+    #[Test]
+    public function theMethodOverrideFieldIsNoData(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_POST = [];
+
+        $this->assertRejected('No data provided', fn() => $this->parser('_method=PATCH')->parse('json'));
+        $this->assertSame(
+            ['note' => 'Hi'],
+            $this->parser('_method=PUT&note=Hi')->parse('json')
+        );
+    }
+
+    #[Test]
+    public function anEmptyMultipartBodyIsNoData(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'multipart/form-data; boundary=x';
+        $_POST = [];
+
+        $this->assertRejected('No data provided', fn() => $this->parser('--x--')->parse('json'));
+    }
+
+    /**
+     * What curl sends for a body without a content type, and so what
+     * osTicket's own sample client (scripts/api_ticket_create.php) sends:
+     * osTicket's create route reads the body by the URL format
+     */
+    #[Test]
+    public function aJsonBodySentAsFormIsReadAsJson(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $body = "\n  {\"childId\":\"100011\",\"note\":\"a b\"}";
+        // PHP's own form parsing of that body
+        parse_str($body, $_POST);
+
+        $parser = $this->parser($body);
+
+        $this->assertFalse($parser->isFormBody('json'));
+        $this->assertSame(['childId' => '100011', 'note' => 'a b'], $parser->parse('json'));
+        $this->assertSame([['a' => 1]], $this->parser('[{"a":1}]')->parse('json'));
+    }
+
+    #[Test]
+    public function anXmlBodySentAsFormIsReadAsXml(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $body = '<?xml version="1.0"?><ticket><childId>100011</childId></ticket>';
+        parse_str($body, $_POST);
+
+        $parser = $this->parser($body);
+
+        $this->assertFalse($parser->isFormBody('xml'));
+        $this->assertSame(['childId' => '100011'], $parser->parse('xml'));
+    }
+
+    #[Test]
+    public function aBodySentAsFormIsReadOnce(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $reads = 0;
+        $parser = new ApiRequestParser(function () use (&$reads): string {
+            $reads++;
+            return '{"a":1}';
+        });
+
+        $parser->isFormBody('json');
+        $parser->parse('json');
+
+        $this->assertSame(1, $reads);
+    }
+
+    /**
+     * Only the URL's format counts: a JSON body on an .xml URL is no XML
+     */
+    #[Test]
+    public function aBodyOfAnotherFormatSentAsFormStaysAForm(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_POST = ['a' => '1'];
+
+        $this->assertTrue($this->parser('{"a":1}')->isFormBody('xml'));
+        $this->assertTrue($this->parser('<a>1</a>')->isFormBody('json'));
+        $this->assertTrue($this->parser('a=1')->isFormBody('json'));
+        $this->assertTrue($this->parser('')->isFormBody('json'));
+    }
+
+    #[Test]
+    public function invalidJsonSentAsFormIsABadRequest(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+
+        $this->assertRejected('Invalid JSON', fn() => $this->parser('{"a":')->parse('json'));
+    }
+
+    #[Test]
+    public function otherContentTypesAreNoForm(): void
+    {
+        foreach (['application/json', 'application/xml', 'text/plain', ''] as $contentType) {
+            $_SERVER['CONTENT_TYPE'] = $contentType;
+            $this->assertFalse($this->parser('a=1')->isFormBody('json'), $contentType);
+        }
+        unset($_SERVER['CONTENT_TYPE']);
+        $this->assertFalse($this->parser('a=1')->isFormBody('json'));
     }
 
     #[Test]

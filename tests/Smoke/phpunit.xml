@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Smoke test against a real osTicket. Runs only inside the container that
+    tests/Smoke/run.sh starts; the default phpunit.xml.dist leaves it out.
+    The files run in the order listed: PluginStateSmokeTest uninstalls the
+    plugin at its end.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="../../vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="../../vendor/autoload.php"
+         colors="true"
+         cacheResult="false"
+         executionOrder="default"
+         failOnRisky="true"
+         failOnWarning="true">
+    <testsuites>
+        <testsuite name="Smoke">
+            <file>TicketEndpointsSmokeTest.php</file>
+            <file>LegacyScriptsSmokeTest.php</file>
+            <file>PluginStateSmokeTest.php</file>
+        </testsuite>
+    </testsuites>
+</phpunit>

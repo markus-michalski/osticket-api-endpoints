@@ -341,6 +341,58 @@ class ApiEndpointHandlersTest extends TestCase
         $this->assertSame([['update', ['100010', ['priorityId' => '2']]]], RecordingControllerHandlers::$calls);
     }
 
+    /**
+     * What curl sends for a body without a content type: update and link
+     * read it in the format of the URL, as ticket creation does
+     */
+    #[Test]
+    public function readsAJsonBodySentAsFormOnUpdateAndLink(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        RecordingControllerHandlers::$body = '{"priorityId":"2"}';
+        parse_str(RecordingControllerHandlers::$body, $_POST);
+        $this->respond(fn() => (new RecordingControllerHandlers())->updateTicket('100010', 'json'));
+
+        RecordingControllerHandlers::$body = '{"childId":"100011"}';
+        parse_str(RecordingControllerHandlers::$body, $_POST);
+        $this->respond(fn() => (new RecordingControllerHandlers())->linkSubticket('100010', 'json'));
+
+        $this->assertSame([
+            ['update', ['100010', ['priorityId' => '2']]],
+            ['createLink', ['100010', '100011']],
+        ], RecordingControllerHandlers::$calls);
+    }
+
+    #[Test]
+    public function readsAnXmlBodySentAsFormOnUpdateAndLink(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        RecordingControllerHandlers::$body = '<ticket><priorityId>2</priorityId></ticket>';
+        parse_str(RecordingControllerHandlers::$body, $_POST);
+        $this->respond(fn() => (new RecordingControllerHandlers())->updateTicket('100010', 'xml'));
+
+        RecordingControllerHandlers::$body = '<ticket><childId>100011</childId></ticket>';
+        parse_str(RecordingControllerHandlers::$body, $_POST);
+        $this->respond(fn() => (new RecordingControllerHandlers())->linkSubticket('100010', 'xml'));
+
+        $this->assertSame([
+            ['update', ['100010', ['priorityId' => '2']]],
+            ['createLink', ['100010', '100011']],
+        ], RecordingControllerHandlers::$calls);
+    }
+
+    #[Test]
+    public function readsFormFieldsOfAPatchRequest(): void
+    {
+        // PHP leaves $_POST empty for PATCH and PUT
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        RecordingControllerHandlers::$body = 'priorityId=2';
+
+        $this->respond(fn() => (new RecordingControllerHandlers())->updateTicket('100010', 'json'));
+
+        $this->assertSame([['update', ['100010', ['priorityId' => '2']]]], RecordingControllerHandlers::$calls);
+    }
+
     #[Test]
     public function readsAnXmlBodyWithAnyRootElement(): void
     {

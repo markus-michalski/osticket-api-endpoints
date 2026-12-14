@@ -190,26 +190,30 @@ class ApiEndpointsPlugin extends Plugin {
             // 403 for a key that may not create tickets
             $key = $controller->requireCreatePermission($controller->requireApiKey());
 
-            // Parse the request body and merge it into $_POST. This route
-            // replaces osTicket's own ^/tickets\.(xml|json|email)$ route, so it
-            // must support the same body formats (JSON and XML); the parser
-            // applies osTicket's own fixup. php://input is read exactly once;
-            // create() below reads the merged $_POST instead of parsing the
-            // body again.
+            // Parse the request body into $_POST. This route replaces
+            // osTicket's own ^/tickets\.(xml|json|email)$ route, so it must
+            // support the same body formats (JSON and XML); the parser applies
+            // osTicket's own fixup. php://input is read exactly once; create()
+            // below reads the parsed $_POST instead of parsing the body again.
             //
             // Not parsed here:
             // - 'email': its raw body is consumed by the core create() path
             //   (parent::create('email')), which must still read php://input.
             // - form-encoded and multipart bodies: PHP has already put them in
-            //   $_POST.
+            //   $_POST. A form-encoded body that is JSON or XML is parsed
+            //   (see ApiRequestParser::isFormBody()); it replaces what PHP's
+            //   form parsing made of it.
             //
             // Core validation runs only after the plugin's checks below: the
             // body still contains the plugin's own keys, which core would log
             // as unexpected data, and core validation stores attachments.
             $bodyParsed = false;
-            if (strcasecmp($format, 'email') !== 0 && !ApiRequestParser::isFormBody()) {
-                $_POST = array_merge($_POST, $this->requestParser()->parse($format, false));
-                $bodyParsed = true;
+            if (strcasecmp($format, 'email') !== 0) {
+                $parser = $this->requestParser();
+                if (!$parser->isFormBody($format)) {
+                    $_POST = $parser->parse($format, false);
+                    $bodyParsed = true;
+                }
             }
 
             // 1. Validate format parameter (if provided)

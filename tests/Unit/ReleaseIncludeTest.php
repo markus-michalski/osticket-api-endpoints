@@ -33,6 +33,22 @@ class ReleaseIncludeTest extends TestCase
         }
     }
 
+    /**
+     * The smoke test installs the whole working tree; a new PHP file next to
+     * plugin.php that the list misses would work there and be missing from
+     * the release
+     */
+    #[Test]
+    public function everyPhpFileInTheRootIsListed(): void
+    {
+        $paths = $this->listedPaths();
+        $files = glob(self::ROOT . '*.php') ?: [];
+        $this->assertNotEmpty($files);
+        foreach ($files as $file) {
+            $this->assertContains(basename($file), $paths);
+        }
+    }
+
     #[Test]
     public function everyRuntimeDirectoryIsListed(): void
     {

@@ -293,7 +293,7 @@ class TicketCreationBodyFormatTest extends TestCase
     #[DataProvider('formContentTypes')]
     public function formBodyIsStillReadFromPost(string $contentType): void
     {
-        // PHP parses form bodies into $_POST; php://input holds no JSON/XML.
+        // PHP parses form bodies into $_POST
         $_SERVER['CONTENT_TYPE'] = $contentType;
         $_POST = [
             'subject' => 'Ticket from form body',
@@ -301,15 +301,64 @@ class TicketCreationBodyFormatTest extends TestCase
             'email' => 'form@example.com',
             'message' => 'Created through a form post',
         ];
-        $this->plugin->body = '{"subject":"must not be parsed"}';
+        // php://input of a form-encoded request; empty for multipart
+        $this->plugin->body = str_starts_with($contentType, 'multipart/') ? '' : http_build_query($_POST);
 
         $this->create('json');
 
         $ticket = $this->createdTicket();
         $this->assertSame('Ticket from form body', $ticket->getSubject());
         $this->assertSame(201, TicketApiController::$lastResponse['code']);
-        $this->assertSame(0, $this->plugin->reads);
         $this->assertSame([], TicketApiController::$validateCalls);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function bodiesSentAsForm(): array
+    {
+        return [
+            'json' => ['json', json_encode([
+                'subject' => 'Sent as form',
+                'name' => 'Sample Client',
+                'email' => 'client@example.com',
+                'message' => 'Body',
+                'departmentId' => 3,
+            ])],
+            'xml' => ['xml', '<?xml version="1.0"?><ticket>'
+                . '<subject>Sent as form</subject><name>Sample Client</name>'
+                . '<email>client@example.com</email><message>Body</message>'
+                . '<departmentId>3</departmentId></ticket>'],
+        ];
+    }
+
+    /**
+     * A JSON or XML body sent with the form-encoded content type, as curl
+     * does without -H and osTicket's own sample client
+     * (scripts/api_ticket_create.php) does; osTicket's own create route reads
+     * such a body by the URL format, and so does the plugin
+     */
+    #[Test]
+    #[DataProvider('bodiesSentAsForm')]
+    public function aBodySentAsFormIsReadInTheFormatOfTheUrl(string $format, string $body): void
+    {
+        Dept::$mockData[3] = new Dept(['id' => 3, 'name' => 'Billing']);
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $this->plugin->body = $body;
+        // PHP's own form parsing of that body; none of it is request data
+        parse_str($body, $_POST);
+
+        $this->create($format);
+
+        $ticket = $this->createdTicket();
+        $this->assertSame('Sent as form', $ticket->getSubject());
+        $this->assertSame('client@example.com', $ticket->getEmail());
+        $this->assertSame(3, $ticket->getDeptId());
+        $this->assertSame(201, TicketApiController::$lastResponse['code']);
+        $this->assertSame(1, $this->plugin->reads, 'the body must be read once');
+        $this->assertCount(1, TicketApiController::$validateCalls, 'core validation must run once');
+        $this->assertSame(
+            ['subject', 'name', 'email', 'message'],
+            array_keys(TicketApiController::$validateCalls[0]['data'])
+        );
     }
 
     #[Test]

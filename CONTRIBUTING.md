@@ -52,9 +52,30 @@ tests/                  # PHPUnit tests
 ./vendor/bin/phpunit --coverage-text
 ```
 
+### Smoke test against a real osTicket
+
+`tests/Smoke` installs osTicket 1.18.5 and this working tree as plugin in Docker
+and calls the ticket endpoints over HTTP. It needs Docker with Compose v2 and
+`composer install`.
+
+```bash
+# PHP 8.3 (default); 8.2 and 8.4 work the same
+tests/Smoke/run.sh
+tests/Smoke/run.sh 8.4
+
+# Through Composer
+composer test:smoke -- 8.4
+```
+
+The stack has no fixed names and no published ports, and it is removed after the
+run. `SMOKE_KEEP=1` keeps it (for looking around; remove it with
+`docker compose -p <project> down -v`), `SMOKE_PROJECT=<name>` sets the compose
+project name.
+
 ## CI
 
-GitHub Actions on push/PR to main: PHPUnit tests.
+GitHub Actions on push/PR to main: PHPUnit on PHP 8.2, 8.3 and 8.4, the smoke
+test against osTicket 1.18.5 on the same PHP versions, and package validation.
 
 ## Commits
 

@@ -1,0 +1,40 @@
+# Stack of the smoke test. Started by tests/Smoke/run.sh with its own
+# project name (-p); no fixed container names and no published ports, so
+# several runs (one per PHP version) can exist side by side.
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: osticket
+      MARIADB_USER: osticket
+      MARIADB_PASSWORD: smoke-test
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  osticket:
+    build:
+      context: .
+      args:
+        PHP_VERSION: ${SMOKE_PHP_VERSION:-8.3}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SMOKE_DB_HOST: db
+      SMOKE_DB_NAME: osticket
+      SMOKE_DB_USER: osticket
+      SMOKE_DB_PASSWORD: smoke-test
+    volumes:
+      # The plugin from the working tree, where the osticket-plugins release puts it
+      - ../..:/var/www/html/include/plugins/api-endpoints:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/setup/"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
