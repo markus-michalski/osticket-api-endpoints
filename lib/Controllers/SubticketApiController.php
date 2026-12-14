@@ -33,8 +33,8 @@ use TicketStatus;
  * unlink. Needs the can_manage_subtickets permission (and can_read_tickets
  * for the calls that return ticket data) and the Subticket Manager plugin.
  */
-class SubticketApiController extends ExtendedTicketApiController {
-
+class SubticketApiController extends ExtendedTicketApiController
+{
     /**
      * @var API|null Override API key for testing
      */
@@ -54,7 +54,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @param API $key API key object
      * @throws ForbiddenException if called in production environment
      */
-    public function setTestApiKey(API $key): void {
+    public function setTestApiKey(API $key): void
+    {
         // Prevent test key bypass in production
         if (defined('OSTICKET_PRODUCTION') && OSTICKET_PRODUCTION) {
             throw new ForbiddenException('Test API key not allowed in production');
@@ -83,7 +84,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      *
      * @return API|null API key object
      */
-    protected function resolveApiKey() {
+    protected function resolveApiKey()
+    {
         if ($this->testApiKey !== null) {
             return $this->testApiKey;
         }
@@ -98,7 +100,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      *
      * @return bool True if permission granted
      */
-    public function hasSubticketPermission(): bool {
+    public function hasSubticketPermission(): bool
+    {
         // Get API key
         $key = $this->resolveApiKey();
 
@@ -111,7 +114,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @throws ForbiddenException if not authorized (403)
      * @return void
      */
-    public function requireSubticketPermission(): void {
+    public function requireSubticketPermission(): void
+    {
         if (!$this->hasSubticketPermission()) {
             throw new ForbiddenException('API key not authorized for subticket operations');
         }
@@ -123,7 +127,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @throws ForbiddenException if not authorized (403)
      * @return void
      */
-    private function requireReadPermissionForSubtickets(): void {
+    private function requireReadPermissionForSubtickets(): void
+    {
         $key = $this->resolveApiKey();
 
         if (!$key || !PermissionChecker::getInstance()->has($key, Permission::ReadTickets)) {
@@ -137,7 +142,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @param Ticket $ticket The ticket to get status from
      * @return TicketStatus|null The ticket status object or null
      */
-    private function getTicketStatus(Ticket $ticket): ?TicketStatus {
+    private function getTicketStatus(Ticket $ticket): ?TicketStatus
+    {
         $status = $ticket->getStatus();
         if (!$status) {
             $statusId = $ticket->getStatusId();
@@ -157,7 +163,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @throws ForbiddenException 403 - API key lacks subticket or read permission
      * @throws NotFoundException 404 - Child ticket not found
      */
-    public function getParent(string $childNumber): array {
+    public function getParent(string $childNumber): array
+    {
         // 1. Validate ticket number
         if (empty($childNumber) || $childNumber === '0') {
             throw new ValidationException('Invalid ticket number');
@@ -213,7 +220,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @throws ForbiddenException 403 - API key lacks subticket or read permission
      * @throws NotFoundException 404 - Parent ticket not found
      */
-    public function getList(string $parentNumber): array {
+    public function getList(string $parentNumber): array
+    {
         // 1. Validate ticket number
         if (empty($parentNumber) || $parentNumber === '0') {
             throw new ValidationException('Invalid ticket number');
@@ -244,7 +252,7 @@ class SubticketApiController extends ExtendedTicketApiController {
         // 6. Format children data - getChildren() returns array with keys:
         // id, number, subject, status, created
         // Convert 'id' to 'ticket_id' to match our API format
-        $children = array_map(function($child) {
+        $children = array_map(function ($child) {
             return [
                 'ticket_id' => (int)$child['id'],
                 'number' => $child['number'],
@@ -267,7 +275,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @throws NotFoundException 404 - Parent or child ticket not found
      * @throws ConflictException 422 - Child already has a parent
      */
-    public function createLink(string $parentNumber, string $childNumber): array {
+    public function createLink(string $parentNumber, string $childNumber): array
+    {
         // 0. Permission check, before anything about the request is judged
         $this->requireSubticketPermission();
 
@@ -342,7 +351,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @throws ForbiddenException 403 - API key not authorized
      * @throws NotFoundException 404 - Child ticket not found or child has no parent
      */
-    public function unlinkChild(string $childNumber): array {
+    public function unlinkChild(string $childNumber): array
+    {
         // 1. Validate child ticket number
         if (empty($childNumber) || $childNumber === '0') {
             throw new ValidationException('Invalid child ticket number');
@@ -388,7 +398,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @return SubticketPlugin Plugin instance
      * @throws UnavailableException 500 - Subticket Manager Plugin not found or not loaded
      */
-    private function getSubticketPlugin() {
+    private function getSubticketPlugin()
+    {
         // osTicket's Plugin extends VerySimpleModel - it is an ORM model bound
         // to a row in the plugin table, NOT a plain object. Calling
         // "new SubticketPlugin()" yields an unbound model without id, without
@@ -418,7 +429,8 @@ class SubticketApiController extends ExtendedTicketApiController {
      * @param Ticket $ticket Ticket to format
      * @return array Formatted ticket data with ticket_id, number, subject, status
      */
-    private function formatTicketData(Ticket $ticket): array {
+    private function formatTicketData(Ticket $ticket): array
+    {
         $status = $this->getTicketStatus($ticket);
 
         return [

@@ -21,9 +21,10 @@ require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
  * - Response structure and data accuracy
  * - Edge cases (empty database, no staff assignments, etc.)
  */
-class TicketStatsEndpointTest extends TestCase {
-
-    protected function setUp(): void {
+class TicketStatsEndpointTest extends TestCase
+{
+    protected function setUp(): void
+    {
         // Reset all mock data before each test
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
@@ -44,7 +45,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Setup API key with READ permission
      */
-    private function setupApiKeyWithReadPermission(): void {
+    private function setupApiKeyWithReadPermission(): void
+    {
         $apiKey = new API([
             'key' => 'test-api-key',
             'can_read_tickets' => true
@@ -55,7 +57,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Setup departments
      */
-    private function setupDepartments(): void {
+    private function setupDepartments(): void
+    {
         $support = new Dept(['id' => 1, 'name' => 'Support', 'active' => true]);
         $sales = new Dept(['id' => 2, 'name' => 'Sales', 'active' => true]);
         $billing = new Dept(['id' => 3, 'name' => 'Billing', 'active' => true]);
@@ -67,7 +70,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Setup statuses (1=Open, 2=Closed)
      */
-    private function setupStatuses(): void {
+    private function setupStatuses(): void
+    {
         $open = new TicketStatus(['id' => 1, 'name' => 'Open']);
         $closed = new TicketStatus(['id' => 2, 'name' => 'Closed']);
         TicketStatus::$mockData[1] = $open;
@@ -77,7 +81,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Setup staff members
      */
-    private function setupStaff(): void {
+    private function setupStaff(): void
+    {
         $john = new Staff(['id' => 1, 'name' => 'John Doe', 'active' => true]);
         $jane = new Staff(['id' => 2, 'name' => 'Jane Smith', 'active' => true]);
         $alice = new Staff(['id' => 3, 'name' => 'Alice Johnson', 'active' => true]);
@@ -92,7 +97,8 @@ class TicketStatsEndpointTest extends TestCase {
      * @param array $overrides Custom ticket properties
      * @return Ticket
      */
-    private function createTestTicket(array $overrides = []): Ticket {
+    private function createTestTicket(array $overrides = []): Ticket
+    {
         static $counter = 1;
 
         $defaults = [
@@ -130,7 +136,8 @@ class TicketStatsEndpointTest extends TestCase {
      *
      * RED: This test will FAIL because getTicketStats() doesn't exist yet
      */
-    public function testEmptyDatabaseReturnsAllZeros(): void {
+    public function testEmptyDatabaseReturnsAllZeros(): void
+    {
         $this->setupApiKeyWithReadPermission();
 
         // Execute: Get stats from empty database
@@ -156,7 +163,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Response structure with single ticket
      */
-    public function testResponseStructureWithSingleTicket(): void {
+    public function testResponseStructureWithSingleTicket(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -210,7 +218,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Global stats count correctly across departments
      */
-    public function testGlobalStatsCountCorrectly(): void {
+    public function testGlobalStatsCountCorrectly(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -247,7 +256,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Overdue tickets are counted correctly
      */
-    public function testOverdueTicketsCountedCorrectly(): void {
+    public function testOverdueTicketsCountedCorrectly(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -284,7 +294,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Closed tickets are NOT counted as open
      */
-    public function testClosedTicketsNotCountedAsOpen(): void {
+    public function testClosedTicketsNotCountedAsOpen(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -315,7 +326,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Department stats are grouped correctly
      */
-    public function testDepartmentStatsGroupedCorrectly(): void {
+    public function testDepartmentStatsGroupedCorrectly(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -380,7 +392,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Departments are sorted alphabetically
      */
-    public function testDepartmentsSortedAlphabetically(): void {
+    public function testDepartmentsSortedAlphabetically(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -417,7 +430,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Department with no tickets is NOT included
      */
-    public function testDepartmentWithNoTicketsNotIncluded(): void {
+    public function testDepartmentWithNoTicketsNotIncluded(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -447,7 +461,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Staff stats with tickets assigned to staff
      */
-    public function testStaffStatsWithAssignedTickets(): void {
+    public function testStaffStatsWithAssignedTickets(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -520,7 +535,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Staff with tickets in multiple departments
      */
-    public function testStaffWithTicketsInMultipleDepartments(): void {
+    public function testStaffWithTicketsInMultipleDepartments(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -564,7 +580,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Staff sorted by name
      */
-    public function testStaffSortedByName(): void {
+    public function testStaffSortedByName(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -609,7 +626,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Tickets without staff assignment are NOT in by_staff
      */
-    public function testUnassignedTicketsNotInStaffStats(): void {
+    public function testUnassignedTicketsNotInStaffStats(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -638,7 +656,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Staff overdue tickets counted per department
      */
-    public function testStaffOverdueTicketsCountedPerDepartment(): void {
+    public function testStaffOverdueTicketsCountedPerDepartment(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -690,7 +709,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: 403 error when API key lacks READ permission
      */
-    public function testReturns403WhenApiKeyLacksReadPermission(): void {
+    public function testReturns403WhenApiKeyLacksReadPermission(): void
+    {
         $this->setupDepartments();
         $this->setupStatuses();
 
@@ -723,7 +743,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Success with can_read_tickets permission
      */
-    public function testSuccessWithReadPermission(): void {
+    public function testSuccessWithReadPermission(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -751,7 +772,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Complete real-world scenario with mixed data
      */
-    public function testCompleteRealWorldScenario(): void {
+    public function testCompleteRealWorldScenario(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -904,7 +926,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Department stats exclude tickets without department object
      */
-    public function testDepartmentStatsExcludeTicketsWithoutDeptObject(): void {
+    public function testDepartmentStatsExcludeTicketsWithoutDeptObject(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -931,7 +954,8 @@ class TicketStatsEndpointTest extends TestCase {
     /**
      * Test: Staff stats exclude tickets without staff object
      */
-    public function testStaffStatsExcludeTicketsWithoutStaffObject(): void {
+    public function testStaffStatsExcludeTicketsWithoutStaffObject(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -966,7 +990,8 @@ class TicketStatsEndpointTest extends TestCase {
      *
      * RED: This test will FAIL because can_read_stats permission doesn't exist yet
      */
-    public function testSuccessWithStatsPermission(): void {
+    public function testSuccessWithStatsPermission(): void
+    {
         $this->setupDepartments();
         $this->setupStatuses();
 
@@ -999,7 +1024,8 @@ class TicketStatsEndpointTest extends TestCase {
      *
      * RED: This test will FAIL because fallback logic doesn't exist yet
      */
-    public function testFallbackToReadTicketsPermission(): void {
+    public function testFallbackToReadTicketsPermission(): void
+    {
         $this->setupDepartments();
         $this->setupStatuses();
 
@@ -1032,7 +1058,8 @@ class TicketStatsEndpointTest extends TestCase {
      *
      * RED: This test will FAIL because priority logic doesn't exist yet
      */
-    public function testPrioritizesStatsOverReadPermission(): void {
+    public function testPrioritizesStatsOverReadPermission(): void
+    {
         $this->setupDepartments();
         $this->setupStatuses();
 
@@ -1059,5 +1086,4 @@ class TicketStatsEndpointTest extends TestCase {
         $this->assertIsArray($result);
         $this->assertEquals(1, $result['total']);
     }
-
 }

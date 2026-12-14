@@ -1,4 +1,5 @@
 <?php
+
 /**
  * A plugin the endpoint needs is not installed or not active (500)
  *

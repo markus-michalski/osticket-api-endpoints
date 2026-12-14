@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<ruleset name="osticket-api-endpoints">
+    <description>PSR-12, with the exceptions an osTicket plugin needs</description>
+
+    <file>.</file>
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <exclude-pattern>*/dist/*</exclude-pattern>
+    <exclude-pattern>*/.claude/*</exclude-pattern>
+    <exclude-pattern>*/.phpunit.cache/*</exclude-pattern>
+    <exclude-pattern>*/coverage/*</exclude-pattern>
+    <!-- A copy of osTicket's own dispatcher, kept as close to core as possible -->
+    <exclude-pattern>*/tests/fixtures/OsTicketDispatcher.php</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+    <!-- Warnings (long lines) are shown, only errors fail the run -->
+    <config name="ignore_warnings_on_exit" value="1"/>
+
+    <rule ref="PSR12"/>
+
+    <!-- osTicket has no autoloader: every file loads its dependencies with
+         require_once next to the class it declares -->
+    <rule ref="PSR1.Files.SideEffects">
+        <severity>0</severity>
+    </rule>
+
+    <!-- Global by design: the plugin and config class plugin.php names, the
+         entry points scripts of older versions load, and the tests with their
+         stand-ins for osTicket's global classes -->
+    <rule ref="PSR1.Classes.ClassDeclaration.MissingNamespace">
+        <exclude-pattern>*/class.ApiEndpointsPlugin.php</exclude-pattern>
+        <exclude-pattern>*/config.php</exclude-pattern>
+        <exclude-pattern>*/controllers/*</exclude-pattern>
+        <exclude-pattern>*/lib/ApiBootstrap.php</exclude-pattern>
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+
+    <!-- The stand-ins for osTicket classes are declared together in one file -->
+    <rule ref="PSR1.Classes.ClassDeclaration.MultipleClasses">
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+
+    <!-- Method names osTicket defines (pre_save, getConfigurationOptions'
+         callers, the stand-ins' snake_case methods) -->
+    <rule ref="PSR1.Methods.CamelCapsMethodName.NotCamelCaps">
+        <exclude-pattern>*/config.php</exclude-pattern>
+        <exclude-pattern>*/tests/*</exclude-pattern>
+    </rule>
+</ruleset>

@@ -6,14 +6,16 @@ use PHPUnit\Framework\TestCase;
 /**
  * RED Phase: ParentTicket Parameter Tests (Subtickets)
  */
-class ParentTicketParameterTest extends TestCase {
-
-    protected function setUp(): void {
+class ParentTicketParameterTest extends TestCase
+{
+    protected function setUp(): void
+    {
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
     }
 
-    public function testAcceptsValidParentTicketNumber(): void {
+    public function testAcceptsValidParentTicketNumber(): void
+    {
         // Parent ticket (not a child) - looked up by its NUMBER
         $parent = new Ticket([
             'id' => 100,
@@ -31,7 +33,8 @@ class ParentTicketParameterTest extends TestCase {
         $this->assertEquals(100, $result);
     }
 
-    public function testRejectsNonExistentParentTicket(): void {
+    public function testRejectsNonExistentParentTicket(): void
+    {
         $controller = $this->createController();
 
         $this->expectException(Exception::class);
@@ -40,7 +43,8 @@ class ParentTicketParameterTest extends TestCase {
         $controller->validateParentTicketId('999');
     }
 
-    public function testRejectsParentThatIsChild(): void {
+    public function testRejectsParentThatIsChild(): void
+    {
         // Child ticket (already has parent) - looked up by its NUMBER
         $child = new Ticket([
             'id' => 200,
@@ -63,7 +67,8 @@ class ParentTicketParameterTest extends TestCase {
      * back to an internal ticket ID. Passing "123" must not resolve to the
      * unrelated ticket whose internal ID happens to equal 123.
      */
-    public function testUnknownNumberDoesNotFallBackToInternalId(): void {
+    public function testUnknownNumberDoesNotFallBackToInternalId(): void
+    {
         // A ticket whose INTERNAL ID is 123, reachable only by its number
         $ticket = new Ticket([
             'id' => 123,
@@ -82,7 +87,8 @@ class ParentTicketParameterTest extends TestCase {
         $controller->validateParentTicketId('123');
     }
 
-    private function createController() {
+    private function createController()
+    {
         require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
         return new ExtendedTicketApiController();
     }

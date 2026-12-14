@@ -43,13 +43,14 @@ use ApiEndpoints\LegacyApiCleanup;
  * - ExtendedTicketApiController extends TicketApiController
  * - No core file modifications needed
  */
-class ApiEndpointsPlugin extends Plugin {
-    var $config_class = 'ApiEndpointsConfig';
+class ApiEndpointsPlugin extends Plugin
+{
+    public $config_class = 'ApiEndpointsConfig';
 
     /**
      * Seconds to wait before a failed upgrade is tried again
      */
-    const UPGRADE_RETRY_SECONDS = 300;
+    public const UPGRADE_RETRY_SECONDS = 300;
 
     /**
      * Client error statuses ticket creation keeps; other client errors of
@@ -60,20 +61,22 @@ class ApiEndpointsPlugin extends Plugin {
     // Static config cache for Signal callbacks
     // Signal callbacks get a new instance without proper config
     // So we cache config values statically during bootstrap
-    static $cached_config = null;
+    public static $cached_config = null;
 
 
     /**
      * Only one instance of this plugin makes sense
      */
-    function isSingleton() {
+    public function isSingleton()
+    {
         return true;
     }
 
     /**
      * Bootstrap plugin - called when osTicket initializes
      */
-    function bootstrap() {
+    public function bootstrap()
+    {
         // Get config from the REAL instance (has proper ID)
         $config = $this->getConfig();
 
@@ -112,7 +115,8 @@ class ApiEndpointsPlugin extends Plugin {
      *
      * @param Dispatcher $dispatcher API route dispatcher
      */
-    function onApiRequest($dispatcher) {
+    public function onApiRequest($dispatcher)
+    {
         // Check if plugin is enabled (from cached config)
         if (!self::$cached_config || !self::$cached_config['enabled']) {
             return;
@@ -133,7 +137,10 @@ class ApiEndpointsPlugin extends Plugin {
         } catch (Throwable $e) {
             error_log(sprintf(
                 '[API-ENDPOINTS-ERROR] Routes not registered: %s: %s in %s:%d',
-                get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()
+                get_class($e),
+                $e->getMessage(),
+                $e->getFile(),
+                $e->getLine()
             ));
             return;
         }
@@ -151,7 +158,8 @@ class ApiEndpointsPlugin extends Plugin {
      *
      * @return object
      */
-    protected function createEndpointHandlers(): object {
+    protected function createEndpointHandlers(): object
+    {
         return new ApiEndpointHandlers();
     }
 
@@ -160,7 +168,8 @@ class ApiEndpointsPlugin extends Plugin {
      *
      * @return ApiRequestParser
      */
-    protected function requestParser(): ApiRequestParser {
+    protected function requestParser(): ApiRequestParser
+    {
         return new ApiRequestParser();
     }
 
@@ -182,7 +191,8 @@ class ApiEndpointsPlugin extends Plugin {
      * @param string $format Response format (json|xml|email)
      * @return mixed API response
      */
-    function handleTicketCreation($format) {
+    public function handleTicketCreation($format)
+    {
         try {
             $controller = new ExtendedTicketApiController(null);
 
@@ -221,8 +231,10 @@ class ApiEndpointsPlugin extends Plugin {
                 $format_param = $controller->validateFormat($this->scalarPostValue('format'));
 
                 // Check if Markdown plugin is required and active
-                if ($format_param === 'markdown' &&
-                    self::$cached_config['require_markdown_plugin']) {
+                if (
+                    $format_param === 'markdown' &&
+                    self::$cached_config['require_markdown_plugin']
+                ) {
                     if (!$controller->isMarkdownPluginActive()) {
                         throw new ValidationException(
                             'Markdown Support plugin is required but not active'
@@ -273,7 +285,6 @@ class ApiEndpointsPlugin extends Plugin {
             $ticketController->setSkipApiKeyValidation(true);
 
             return $ticketController->create($format);
-
         } catch (Throwable $e) {
             [$code, $message] = ApiBootstrap::publicError($e);
             // Client errors of the validation step are answered with 400, as
@@ -295,7 +306,8 @@ class ApiEndpointsPlugin extends Plugin {
      * @return int|string
      * @throws ValidationException
      */
-    private function scalarPostValue(string $name) {
+    private function scalarPostValue(string $name)
+    {
         $value = $_POST[$name];
         if (!is_int($value) && !is_string($value)) {
             throw new ValidationException(sprintf("Invalid value for parameter '%s'", $name));
@@ -319,7 +331,8 @@ class ApiEndpointsPlugin extends Plugin {
      * class is loaded, so upgrade() cannot tell an upgrade from a normal
      * request.
      */
-    function checkVersion() {
+    public function checkVersion()
+    {
         $current_version = $this->getPackagedVersion();
         if (!$current_version) {
             return;
@@ -354,7 +367,8 @@ class ApiEndpointsPlugin extends Plugin {
      *
      * @return int
      */
-    protected function now(): int {
+    protected function now(): int
+    {
         return time();
     }
 
@@ -366,11 +380,14 @@ class ApiEndpointsPlugin extends Plugin {
      *
      * @return string|null
      */
-    protected function getPackagedVersion() {
+    protected function getPackagedVersion()
+    {
         $info = (isset($this->info) && is_array($this->info)) ? $this->info : array();
-        if (empty($info['version'])
+        if (
+            empty($info['version'])
                 && class_exists('PluginManager')
-                && method_exists('PluginManager', 'getInfoForPath')) {
+                && method_exists('PluginManager', 'getInfoForPath')
+        ) {
             $info = PluginManager::getInfoForPath(__DIR__) ?: array();
         }
 
@@ -388,7 +405,8 @@ class ApiEndpointsPlugin extends Plugin {
      * @param array $errors Error messages (by reference)
      * @return bool True when the database columns are in place
      */
-    function performUpdate(&$errors) {
+    public function performUpdate(&$errors)
+    {
         $columns = $this->extendApiKeyTable($errors);
         $this->removeLegacyApiFiles();
 
@@ -403,7 +421,8 @@ class ApiEndpointsPlugin extends Plugin {
      *
      * @return bool True when nothing of them is left
      */
-    function removeLegacyApiFiles() {
+    public function removeLegacyApiFiles()
+    {
         $errors = array();
         if ((new LegacyApiCleanup($this->legacyApiDir()))->run($errors)) {
             return true;
@@ -419,7 +438,8 @@ class ApiEndpointsPlugin extends Plugin {
      *
      * @return string
      */
-    protected function legacyApiDir(): string {
+    protected function legacyApiDir(): string
+    {
         return INCLUDE_DIR . '../api/';
     }
 
@@ -429,7 +449,8 @@ class ApiEndpointsPlugin extends Plugin {
      * osTicket does not call it again on a disable/enable toggle or when
      * the plugin files are replaced; checkVersion() covers upgrades.
      */
-    function enable() {
+    public function enable()
+    {
         $errors = array();
 
         // Auto-create instance for singleton plugin
@@ -464,7 +485,8 @@ class ApiEndpointsPlugin extends Plugin {
      * @param array $errors Error messages array (by reference)
      * @return bool True on success
      */
-    private function addColumnIfNotExists($columnName, $columnDefinition, $afterColumn = null, &$errors = array()) {
+    private function addColumnIfNotExists($columnName, $columnDefinition, $afterColumn = null, &$errors = array())
+    {
         $table = API_KEY_TABLE;
 
         // Secure: Escape column name for LIKE query
@@ -474,7 +496,8 @@ class ApiEndpointsPlugin extends Plugin {
 
         if (!$result || db_num_rows($result) == 0) {
             // Column doesn't exist, add it
-            $alterSql = sprintf("ALTER TABLE `%s` ADD COLUMN `%s` %s",
+            $alterSql = sprintf(
+                "ALTER TABLE `%s` ADD COLUMN `%s` %s",
                 $table,
                 $columnName,  // Column name in backticks for safety
                 $columnDefinition
@@ -499,18 +522,21 @@ class ApiEndpointsPlugin extends Plugin {
      * @param array $errors Error messages array (by reference)
      * @return bool True on success
      */
-    function extendApiKeyTable(&$errors) {
+    public function extendApiKeyTable(&$errors)
+    {
         $success = true;
 
         // One column per permission of the plugin, each after the previous
         // one, so the table keeps the order of the Permission enum
         foreach (Permission::pluginColumns() as $permission) {
-            if (!$this->addColumnIfNotExists(
-                $permission->value,
-                'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
-                $permission->previous()->value,
-                $errors
-            )) {
+            if (
+                !$this->addColumnIfNotExists(
+                    $permission->value,
+                    'TINYINT(1) UNSIGNED NOT NULL DEFAULT 0',
+                    $permission->previous()->value,
+                    $errors
+                )
+            ) {
                 $success = false;
             }
         }
@@ -524,7 +550,8 @@ class ApiEndpointsPlugin extends Plugin {
      * Note: We don't remove files here because the plugin might be temporarily disabled
      * for testing purposes. Files and database columns remain intact.
      */
-    function disable() {
+    public function disable()
+    {
         // Do nothing - plugin can be re-enabled without losing configuration
         return true;
     }

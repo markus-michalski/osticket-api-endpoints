@@ -1,4 +1,5 @@
 <?php
+
 /**
  * The request is malformed or a parameter is invalid (400)
  */

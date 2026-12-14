@@ -1,4 +1,5 @@
 <?php
+
 /**
  * The API key is valid but lacks the permission, or the resource may not be
  * accessed through the API (403)

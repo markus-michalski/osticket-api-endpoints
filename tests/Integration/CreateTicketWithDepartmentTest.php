@@ -12,12 +12,13 @@ use PHPUnit\Framework\TestCase;
  * Context: setDeptId() alone doesn't work reliably, so createTicket()
  * automatically calls update() after creation to force the department.
  */
-class CreateTicketWithDepartmentTest extends TestCase {
-
+class CreateTicketWithDepartmentTest extends TestCase
+{
     private $controller;
     private $mockApiKey;
 
-    protected function setUp(): void {
+    protected function setUp(): void
+    {
         // Reset all mock data
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
@@ -53,7 +54,8 @@ class CreateTicketWithDepartmentTest extends TestCase {
      * - User explicitly provides departmentId=3 (Development)
      * - Expected: Ticket should be in Department 3, not Department 1
      */
-    public function testCreateTicketWithDepartmentIdOverridesTopic(): void {
+    public function testCreateTicketWithDepartmentIdOverridesTopic(): void
+    {
         $data = [
             'email' => 'test@example.com',
             'name' => 'Test User',
@@ -66,14 +68,18 @@ class CreateTicketWithDepartmentTest extends TestCase {
         $ticket = $this->controller->createTicket($data, 'API');
 
         $this->assertNotNull($ticket, 'Ticket should be created');
-        $this->assertEquals(3, $ticket->getDeptId(),
-            'Department should be 3 (Development), not 1 (Support from Topic)');
+        $this->assertEquals(
+            3,
+            $ticket->getDeptId(),
+            'Department should be 3 (Development), not 1 (Support from Topic)'
+        );
     }
 
     /**
      * Test that departmentId works without Topic
      */
-    public function testCreateTicketWithDepartmentIdOnly(): void {
+    public function testCreateTicketWithDepartmentIdOnly(): void
+    {
         $data = [
             'email' => 'test@example.com',
             'name' => 'Test User',
@@ -91,7 +97,8 @@ class CreateTicketWithDepartmentTest extends TestCase {
     /**
      * Test that CREATE with parentTicketId also works
      */
-    public function testCreateTicketWithParentAndDepartment(): void {
+    public function testCreateTicketWithParentAndDepartment(): void
+    {
         // Create parent ticket first
         $parentTicket = new Ticket([
             'id' => 100,

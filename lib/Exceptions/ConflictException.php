@@ -1,4 +1,5 @@
 <?php
+
 /**
  * The request conflicts with the current state, for example an existing
  * subticket link (422)

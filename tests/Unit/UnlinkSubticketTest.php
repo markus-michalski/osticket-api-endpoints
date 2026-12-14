@@ -30,11 +30,12 @@ use PHPUnit\Framework\TestCase;
  *   }
  * }
  */
-class UnlinkSubticketTest extends TestCase {
-
+class UnlinkSubticketTest extends TestCase
+{
     protected $controller;
 
-    protected function setUp(): void {
+    protected function setUp(): void
+    {
         parent::setUp();
 
         // Reset mock data
@@ -45,7 +46,8 @@ class UnlinkSubticketTest extends TestCase {
         SubticketPlugin::$mockEnabled = true;
     }
 
-    protected function tearDown(): void {
+    protected function tearDown(): void
+    {
         parent::tearDown();
 
         // Clean up
@@ -73,7 +75,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testUnlinksChildFromParentSuccessfully(): void {
+    public function testUnlinksChildFromParentSuccessfully(): void
+    {
         // Arrange: Create status
         $status = $this->createMockStatus();
 
@@ -95,23 +98,39 @@ class UnlinkSubticketTest extends TestCase {
         $result = $controller->unlinkChild('ABC200');
 
         // Assert: Success response
-        $this->assertIsArray($result,
-            'Result should be an array');
+        $this->assertIsArray(
+            $result,
+            'Result should be an array'
+        );
 
-        $this->assertArrayHasKey('success', $result,
-            'Result should have "success" key');
+        $this->assertArrayHasKey(
+            'success',
+            $result,
+            'Result should have "success" key'
+        );
 
-        $this->assertTrue($result['success'],
-            'Success should be true');
+        $this->assertTrue(
+            $result['success'],
+            'Success should be true'
+        );
 
-        $this->assertArrayHasKey('message', $result,
-            'Result should have "message" key');
+        $this->assertArrayHasKey(
+            'message',
+            $result,
+            'Result should have "message" key'
+        );
 
-        $this->assertStringContainsString('removed', strtolower($result['message']),
-            'Message should contain "removed"');
+        $this->assertStringContainsString(
+            'removed',
+            strtolower($result['message']),
+            'Message should contain "removed"'
+        );
 
-        $this->assertStringContainsString('successfully', strtolower($result['message']),
-            'Message should contain "successfully"');
+        $this->assertStringContainsString(
+            'successfully',
+            strtolower($result['message']),
+            'Message should contain "successfully"'
+        );
     }
 
     /**
@@ -127,7 +146,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testReturnsChildDataAfterUnlinking(): void {
+    public function testReturnsChildDataAfterUnlinking(): void
+    {
         // Arrange: Create status
         $status = $this->createMockStatus();
 
@@ -149,26 +169,53 @@ class UnlinkSubticketTest extends TestCase {
         $result = $controller->unlinkChild('ABC200');
 
         // Assert: Child data
-        $this->assertArrayHasKey('child', $result,
-            'Result should have "child" key');
+        $this->assertArrayHasKey(
+            'child',
+            $result,
+            'Result should have "child" key'
+        );
 
         $child = $result['child'];
-        $this->assertArrayHasKey('ticket_id', $child,
-            'Child should have ticket_id');
-        $this->assertEquals(200, $child['ticket_id'],
-            'Child ticket_id should be 200');
-        $this->assertArrayHasKey('number', $child,
-            'Child should have number');
-        $this->assertEquals('ABC200', $child['number'],
-            'Child number should be ABC200');
-        $this->assertArrayHasKey('subject', $child,
-            'Child should have subject');
-        $this->assertEquals('Child Ticket', $child['subject'],
-            'Child subject should be "Child Ticket"');
-        $this->assertArrayHasKey('status', $child,
-            'Child should have status');
-        $this->assertEquals('Open', $child['status'],
-            'Child status should be "Open"');
+        $this->assertArrayHasKey(
+            'ticket_id',
+            $child,
+            'Child should have ticket_id'
+        );
+        $this->assertEquals(
+            200,
+            $child['ticket_id'],
+            'Child ticket_id should be 200'
+        );
+        $this->assertArrayHasKey(
+            'number',
+            $child,
+            'Child should have number'
+        );
+        $this->assertEquals(
+            'ABC200',
+            $child['number'],
+            'Child number should be ABC200'
+        );
+        $this->assertArrayHasKey(
+            'subject',
+            $child,
+            'Child should have subject'
+        );
+        $this->assertEquals(
+            'Child Ticket',
+            $child['subject'],
+            'Child subject should be "Child Ticket"'
+        );
+        $this->assertArrayHasKey(
+            'status',
+            $child,
+            'Child should have status'
+        );
+        $this->assertEquals(
+            'Open',
+            $child['status'],
+            'Child status should be "Open"'
+        );
     }
 
     /**
@@ -183,7 +230,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testCallsPluginRemoveLink(): void {
+    public function testCallsPluginRemoveLink(): void
+    {
         // Arrange: Create status
         $status = $this->createMockStatus();
 
@@ -208,12 +256,18 @@ class UnlinkSubticketTest extends TestCase {
         $result = $controller->unlinkChild('ABC200');
 
         // Assert: Plugin was called
-        $this->assertCount(1, SubticketPlugin::$callLog['unlinkTicket'] ?? [],
-            'Plugin unlinkTicket should be called exactly once');
+        $this->assertCount(
+            1,
+            SubticketPlugin::$callLog['unlinkTicket'] ?? [],
+            'Plugin unlinkTicket should be called exactly once'
+        );
 
         $unlinkCalls = SubticketPlugin::$callLog['unlinkTicket'];
-        $this->assertEquals(200, $unlinkCalls[0]['childId'],
-            'Plugin should be called with child ID 200');
+        $this->assertEquals(
+            200,
+            $unlinkCalls[0]['childId'],
+            'Plugin should be called with child ID 200'
+        );
     }
 
     /**
@@ -230,7 +284,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testReturns404WhenChildNotFound(): void {
+    public function testReturns404WhenChildNotFound(): void
+    {
         // Arrange: No child ticket (ID 999 does not exist)
 
         // Arrange: API key with permission
@@ -264,7 +319,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testReturns403WhenApiKeyLacksPermission(): void {
+    public function testReturns403WhenApiKeyLacksPermission(): void
+    {
         // Arrange: Create tickets
         $status = $this->createMockStatus();
         $parentTicket = $this->createMockTicket(100, 'ABC100', 'Parent Ticket', 1);
@@ -307,7 +363,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testReturns500WhenPluginNotAvailable(): void {
+    public function testReturns500WhenPluginNotAvailable(): void
+    {
         // Arrange: Create tickets
         $status = $this->createMockStatus();
         $parentTicket = $this->createMockTicket(100, 'ABC100', 'Parent Ticket', 1);
@@ -344,7 +401,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testReturns400WhenChildIdInvalid(): void {
+    public function testReturns400WhenChildIdInvalid(): void
+    {
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
@@ -377,7 +435,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->unlinkChild(int $childId): array
      */
-    public function testReturns404WhenChildHasNoParent(): void {
+    public function testReturns404WhenChildHasNoParent(): void
+    {
         // Arrange: Create status
         $status = $this->createMockStatus();
 
@@ -412,7 +471,8 @@ class UnlinkSubticketTest extends TestCase {
      * @param string $name Status name (default: "Open")
      * @return TicketStatus Status object
      */
-    private function createMockStatus(int $id = 1, string $name = 'Open'): TicketStatus {
+    private function createMockStatus(int $id = 1, string $name = 'Open'): TicketStatus
+    {
         $status = new TicketStatus([
             'id' => $id,
             'name' => $name
@@ -454,7 +514,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * @return API API key object
      */
-    private function createApiKeyWithPermission(): API {
+    private function createApiKeyWithPermission(): API
+    {
         $apiKey = new API([
             'key' => 'test-key-with-permission',
             'permissions' => [
@@ -474,29 +535,35 @@ class UnlinkSubticketTest extends TestCase {
      * @param array|null $callLog Optional reference to array for tracking method calls
      * @return object Mock plugin instance
      */
-    private function registerSubticketPluginWithRemoveLink(?array &$callLog = null): object {
-        $mockPlugin = new class($callLog) {
+    private function registerSubticketPluginWithRemoveLink(?array &$callLog = null): object
+    {
+        $mockPlugin = new class ($callLog) {
             private $callLog;
 
-            public function __construct(?array &$callLog = null) {
+            public function __construct(?array &$callLog = null)
+            {
                 $this->callLog = &$callLog;
             }
 
-            public function isActive() {
+            public function isActive()
+            {
                 return true;
             }
 
-            public function getName() {
+            public function getName()
+            {
                 return 'Subticket Plugin';
             }
 
             // Mock method for hasParent
-            public function hasParent($childTicket) {
+            public function hasParent($childTicket)
+            {
                 return $childTicket->getPid() !== null;
             }
 
             // Mock method for getParent
-            public function getParent($childTicket) {
+            public function getParent($childTicket)
+            {
                 $parentId = $childTicket->getPid();
                 if (!$parentId) {
                     return null;
@@ -505,7 +572,8 @@ class UnlinkSubticketTest extends TestCase {
             }
 
             // Mock method for removeLink
-            public function removeLink($childTicket) {
+            public function removeLink($childTicket)
+            {
                 // Track method call if callLog provided
                 if ($this->callLog !== null) {
                     $this->callLog[] = [
@@ -529,29 +597,35 @@ class UnlinkSubticketTest extends TestCase {
      * @param bool $hasParent Whether child has parent
      * @return object Mock plugin instance
      */
-    private function registerSubticketPluginWithHasParent(bool $hasParent): object {
-        $mockPlugin = new class($hasParent) {
+    private function registerSubticketPluginWithHasParent(bool $hasParent): object
+    {
+        $mockPlugin = new class ($hasParent) {
             private $hasParent;
 
-            public function __construct(bool $hasParent) {
+            public function __construct(bool $hasParent)
+            {
                 $this->hasParent = $hasParent;
             }
 
-            public function isActive() {
+            public function isActive()
+            {
                 return true;
             }
 
-            public function getName() {
+            public function getName()
+            {
                 return 'Subticket Plugin';
             }
 
             // Mock method for hasParent
-            public function hasParent($childTicket) {
+            public function hasParent($childTicket)
+            {
                 return $this->hasParent;
             }
 
             // Mock method for getParent
-            public function getParent($childTicket) {
+            public function getParent($childTicket)
+            {
                 if (!$this->hasParent) {
                     return null;
                 }
@@ -563,7 +637,8 @@ class UnlinkSubticketTest extends TestCase {
             }
 
             // Mock method for removeLink
-            public function removeLink($childTicket) {
+            public function removeLink($childTicket)
+            {
                 if (!$this->hasParent) {
                     throw new Exception('Cannot remove link - child has no parent');
                 }
@@ -581,7 +656,8 @@ class UnlinkSubticketTest extends TestCase {
      *
      * @return SubticketApiController Controller instance
      */
-    private function createSubticketController() {
+    private function createSubticketController()
+    {
         // This will fail in RED phase if method doesn't exist yet
         require_once __DIR__ . '/../../lib/Controllers/SubticketApiController.php';
         return new SubticketApiController();

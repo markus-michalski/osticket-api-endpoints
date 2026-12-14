@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Integration Tests: Plugin Unavailability Scenarios
  *
@@ -15,8 +16,8 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 
 #[Group('integration')]
-class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
-
+class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase
+{
     /**
      * @var SubticketApiController
      */
@@ -30,7 +31,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
     /**
      * Set up test environment with NO plugin available
      */
-    protected function setUp(): void {
+    protected function setUp(): void
+    {
         parent::setUp();
 
         // Reset test data
@@ -54,7 +56,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
     /**
      * Clean up after each test
      */
-    protected function tearDown(): void {
+    protected function tearDown(): void
+    {
         parent::tearDown();
 
         // Reset ALL mock data
@@ -80,7 +83,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Message: "Subticket plugin not available"
      */
     #[Test]
-    public function testGetParentWithoutPlugin(): void {
+    public function testGetParentWithoutPlugin(): void
+    {
         // Create child ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
 
@@ -106,7 +110,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Message: "Subticket plugin not available"
      */
     #[Test]
-    public function testGetListWithoutPlugin(): void {
+    public function testGetListWithoutPlugin(): void
+    {
         // Create parent ticket
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
 
@@ -132,7 +137,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Message: "Subticket plugin not available"
      */
     #[Test]
-    public function testCreateLinkWithoutPlugin(): void {
+    public function testCreateLinkWithoutPlugin(): void
+    {
         // Create tickets
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
@@ -159,7 +165,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Message: "Subticket plugin not available"
      */
     #[Test]
-    public function testUnlinkChildWithoutPlugin(): void {
+    public function testUnlinkChildWithoutPlugin(): void
+    {
         // Create child ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
 
@@ -183,7 +190,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * - Same 500 error as with null plugin
      */
     #[Test]
-    public function testInactivePluginTreatedAsUnavailable(): void {
+    public function testInactivePluginTreatedAsUnavailable(): void
+    {
         // Register inactive plugin
         $inactivePlugin = SubticketTestDataFactory::createInactivePlugin();
         PluginManager::getInstance()->registerPlugin('subticket', $inactivePlugin);

@@ -348,7 +348,7 @@ class ApiRequestParserTest extends TestCase
     #[Test]
     public function aMissingXmlExtensionIsAServerError(): void
     {
-        $parser = new class(fn(): string => '<ticket><a>1</a></ticket>') extends ApiRequestParser {
+        $parser = new class (fn(): string => '<ticket><a>1</a></ticket>') extends ApiRequestParser {
             protected function xmlSupported(): bool
             {
                 return false;

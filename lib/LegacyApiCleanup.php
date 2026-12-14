@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Removes what earlier versions wrote into osTicket's /api/ directory
  *

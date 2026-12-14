@@ -47,8 +47,8 @@ use TicketStatus;
  * Uses extracted services for validation, permission checking,
  * and ticket operations to follow Single Responsibility Principle.
  */
-class ExtendedTicketApiController extends TicketApiController {
-
+class ExtendedTicketApiController extends TicketApiController
+{
     /**
      * Request keys that only this plugin understands.
      *
@@ -96,7 +96,8 @@ class ExtendedTicketApiController extends TicketApiController {
      * Uses WildcardApiController for validation while the API Key Wildcard
      * plugin is active, otherwise the standard ApiController
      */
-    function requireApiKey() {
+    public function requireApiKey()
+    {
         if ($this->isWildcardPluginActive()) {
             $file = INCLUDE_DIR . 'plugins/api-key-wildcard/api.wildcard.inc.php';
             if (!class_exists('WildcardApiController', false) && is_file($file)) {
@@ -129,7 +130,8 @@ class ExtendedTicketApiController extends TicketApiController {
      * @return never
      * @throws ApiException
      */
-    function exerr($code, $error = '') {
+    public function exerr($code, $error = '')
+    {
         if (is_array($error)) {
             $error = implode("\n", array_map(
                 fn($key, $value) => is_int($key) ? (string)$value : $key . ': ' . $value,
@@ -246,7 +248,8 @@ class ExtendedTicketApiController extends TicketApiController {
      * Validates API key UNLESS handleTicketCreation() has already done it.
      * This prevents double-validation while maintaining security.
      */
-    function create($format) {
+    public function create($format)
+    {
         // Validate API key (unless already validated by handler)
         if (!$this->skipApiKeyValidation) {
             $this->requireCreatePermission($this->requireApiKey());
@@ -626,7 +629,8 @@ class ExtendedTicketApiController extends TicketApiController {
         }
 
         // Set as subticket unless already a child of this parent
-        if ($changes['parentId'] !== null && $ticket->getPid() != $changes['parentId']
+        if (
+            $changes['parentId'] !== null && $ticket->getPid() != $changes['parentId']
             && method_exists($ticket, 'setPid')
         ) {
             $ticket->setPid($changes['parentId']);
@@ -647,7 +651,8 @@ class ExtendedTicketApiController extends TicketApiController {
             $ticket->duedate = $changes['dueDate'];
 
             // Clear overdue flag if setting a future due date
-            if ($changes['dueDate'] !== null && $ticket->isOverdue()
+            if (
+                $changes['dueDate'] !== null && $ticket->isOverdue()
                 && strtotime($changes['dueDate']) > time()
             ) {
                 $ticket->clearOverdue(false);

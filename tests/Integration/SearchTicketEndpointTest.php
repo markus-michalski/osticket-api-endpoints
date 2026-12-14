@@ -21,9 +21,10 @@ require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
  * - Error handling (403, invalid parameters)
  * - Response structure (WITHOUT thread entries for performance)
  */
-class SearchTicketEndpointTest extends TestCase {
-
-    protected function setUp(): void {
+class SearchTicketEndpointTest extends TestCase
+{
+    protected function setUp(): void
+    {
         // Reset all mock data before each test
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
@@ -43,7 +44,8 @@ class SearchTicketEndpointTest extends TestCase {
      * @param array $overrides Custom ticket properties
      * @return Ticket
      */
-    private function createTestTicket(array $overrides = []): Ticket {
+    private function createTestTicket(array $overrides = []): Ticket
+    {
         static $counter = 1;
 
         $defaults = [
@@ -72,7 +74,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Helper: Setup API key with READ permission
      */
-    private function setupApiKeyWithReadPermission(): void {
+    private function setupApiKeyWithReadPermission(): void
+    {
         $apiKey = new API([
             'key' => 'test-api-key',
             'can_read_tickets' => true
@@ -83,7 +86,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Helper: Setup department mock data
      */
-    private function setupDepartments(): void {
+    private function setupDepartments(): void
+    {
         $support = new Dept(['id' => 1, 'name' => 'Support', 'active' => true]);
         $sales = new Dept(['id' => 2, 'name' => 'Sales', 'active' => true]);
         Dept::$mockData[1] = $support;
@@ -93,7 +97,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Helper: Setup status mock data
      */
-    private function setupStatuses(): void {
+    private function setupStatuses(): void
+    {
         $open = new TicketStatus(['id' => 1, 'name' => 'Open']);
         $closed = new TicketStatus(['id' => 2, 'name' => 'Closed']);
         TicketStatus::$mockData[1] = $open;
@@ -103,7 +108,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Helper: Setup priority mock data
      */
-    private function setupPriorities(): void {
+    private function setupPriorities(): void
+    {
         $normal = new Priority(['id' => 2, 'name' => 'Normal']);
         Priority::$mockData[2] = $normal;
     }
@@ -117,7 +123,8 @@ class SearchTicketEndpointTest extends TestCase {
      *
      * RED: This test will FAIL because searchTickets() doesn't exist yet
      */
-    public function testSearchWithoutParametersReturnsAllTickets(): void {
+    public function testSearchWithoutParametersReturnsAllTickets(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -157,7 +164,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Search with query parameter finds tickets by subject
      */
-    public function testSearchByQueryFindsTicketsBySubject(): void {
+    public function testSearchByQueryFindsTicketsBySubject(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -196,7 +204,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Search with query parameter is case-insensitive
      */
-    public function testSearchQueryIsCaseInsensitive(): void {
+    public function testSearchQueryIsCaseInsensitive(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -221,7 +230,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Empty result when no matches found
      */
-    public function testSearchReturnsEmptyArrayWhenNoMatches(): void {
+    public function testSearchReturnsEmptyArrayWhenNoMatches(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -250,7 +260,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Filter by status
      */
-    public function testFilterByStatus(): void {
+    public function testFilterByStatus(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -289,7 +300,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Filter by department
      */
-    public function testFilterByDepartment(): void {
+    public function testFilterByDepartment(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -328,7 +340,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Combined filters (status + department)
      */
-    public function testCombinedFilters(): void {
+    public function testCombinedFilters(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -382,7 +395,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Filter with query combined
      */
-    public function testFilterWithQueryCombined(): void {
+    public function testFilterWithQueryCombined(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -433,7 +447,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Limit parameter restricts result count
      */
-    public function testLimitParameter(): void {
+    public function testLimitParameter(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -459,7 +474,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Default limit is 20
      */
-    public function testDefaultLimitIs20(): void {
+    public function testDefaultLimitIs20(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -485,7 +501,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Limit exceeds max (should cap at 100)
      */
-    public function testLimitCapsAt100(): void {
+    public function testLimitCapsAt100(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -511,7 +528,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Offset parameter skips tickets
      */
-    public function testOffsetParameter(): void {
+    public function testOffsetParameter(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -540,7 +558,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Negative offset defaults to 0
      */
-    public function testNegativeOffsetDefaultsToZero(): void {
+    public function testNegativeOffsetDefaultsToZero(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -564,7 +583,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Negative limit defaults to 20
      */
-    public function testNegativeLimitDefaultsTo20(): void {
+    public function testNegativeLimitDefaultsTo20(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -594,7 +614,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Sort by created (default, descending = newest first)
      */
-    public function testSortByCreatedDescending(): void {
+    public function testSortByCreatedDescending(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -633,7 +654,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Sort by updated (descending = most recently updated first)
      */
-    public function testSortByUpdatedDescending(): void {
+    public function testSortByUpdatedDescending(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -671,7 +693,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Sort by number (ascending)
      */
-    public function testSortByNumberAscending(): void {
+    public function testSortByNumberAscending(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -709,7 +732,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Invalid sort parameter defaults to 'created'
      */
-    public function testInvalidSortDefaultsToCreated(): void {
+    public function testInvalidSortDefaultsToCreated(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -744,7 +768,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: 403 error when API key lacks READ permission
      */
-    public function testReturns403WhenApiKeyLacksReadPermission(): void {
+    public function testReturns403WhenApiKeyLacksReadPermission(): void
+    {
         $this->setupDepartments();
         $this->setupStatuses();
         $this->setupPriorities();
@@ -777,7 +802,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Success with can_read_tickets permission
      */
-    public function testSuccessWithReadPermission(): void {
+    public function testSuccessWithReadPermission(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -805,7 +831,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Invalid status ID (non-existent) returns empty result
      */
-    public function testInvalidStatusIdReturnsEmpty(): void {
+    public function testInvalidStatusIdReturnsEmpty(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -830,7 +857,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Invalid department ID returns empty result
      */
-    public function testInvalidDepartmentIdReturnsEmpty(): void {
+    public function testInvalidDepartmentIdReturnsEmpty(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -855,7 +883,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: SQL injection attempt in query parameter
      */
-    public function testSqlInjectionAttemptInQuery(): void {
+    public function testSqlInjectionAttemptInQuery(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -883,7 +912,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Response structure is consistent for all tickets
      */
-    public function testResponseStructureIsConsistent(): void {
+    public function testResponseStructureIsConsistent(): void
+    {
         $this->setupApiKeyWithReadPermission();
         $this->setupDepartments();
         $this->setupStatuses();
@@ -920,7 +950,8 @@ class SearchTicketEndpointTest extends TestCase {
     /**
      * Test: Empty ticket database returns empty array
      */
-    public function testEmptyDatabaseReturnsEmptyArray(): void {
+    public function testEmptyDatabaseReturnsEmptyArray(): void
+    {
         $this->setupApiKeyWithReadPermission();
 
         // Execute: No tickets in database

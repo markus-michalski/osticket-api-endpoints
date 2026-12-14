@@ -1,4 +1,5 @@
 <?php
+
 /**
  * XML Helper Class
  *
@@ -19,8 +20,9 @@ namespace ApiEndpoints;
 use RuntimeException;
 use SimpleXMLElement;
 use Throwable;
-class XmlHelper {
 
+class XmlHelper
+{
     /** XML 1.0 (5th edition) NameStartChar ranges, without ':' (regex character-class body) */
     private const XML_NAME_START_CHARS = 'A-Z_a-z\x{C0}-\x{D6}\x{D8}-\x{F6}\x{F8}-\x{2FF}\x{370}-\x{37D}'
         . '\x{37F}-\x{1FFF}\x{200C}-\x{200D}\x{2070}-\x{218F}\x{2C00}-\x{2FEF}\x{3001}-\x{D7FF}'
@@ -44,7 +46,8 @@ class XmlHelper {
      * @return string XML string
      * @throws RuntimeException If the data cannot be converted to valid XML
      */
-    public static function arrayToXml(array $data, string $rootElement = 'root'): string {
+    public static function arrayToXml(array $data, string $rootElement = 'root'): string
+    {
         try {
             $xml = new SimpleXMLElement("<$rootElement/>");
             self::arrayToXmlRecursive($data, $xml);
@@ -73,7 +76,8 @@ class XmlHelper {
      * @param SimpleXMLElement $xml XML element to populate
      * @return void
      */
-    private static function arrayToXmlRecursive(array $data, SimpleXMLElement $xml): void {
+    private static function arrayToXmlRecursive(array $data, SimpleXMLElement $xml): void
+    {
         foreach ($data as $key => $value) {
             $originalKey = (string)$key;
 
@@ -129,7 +133,8 @@ class XmlHelper {
      * @param string $name Candidate element name
      * @return bool
      */
-    private static function isValidElementName(string $name): bool {
+    private static function isValidElementName(string $name): bool
+    {
         return preg_match(
             '/^(?=[' . self::XML_NAME_START_CHARS . '])[\p{L}_]'
             . '(?:(?=[' . self::XML_NAME_START_CHARS . self::XML_NAME_EXTRA_CHARS . '])[\p{L}\p{N}_.\-])*$/u',
@@ -149,7 +154,8 @@ class XmlHelper {
      * @return string Valid UTF-8 containing only XML 1.0 characters
      * @throws RuntimeException If the text cannot be cleaned
      */
-    private static function toXmlText(string $text): string {
+    private static function toXmlText(string $text): string
+    {
         if (preg_match('//u', $text) !== 1) {
             // ENT_SUBSTITUTE replaces invalid code unit sequences with U+FFFD;
             // decoding afterwards restores the original markup characters.

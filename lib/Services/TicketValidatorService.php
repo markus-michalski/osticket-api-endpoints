@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Ticket Validator Service
  *
@@ -256,8 +257,10 @@ class TicketValidatorService
     private function resolvePriorityByName(string $name): int
     {
         foreach (Priority::objects() as $priority) {
-            if (strcasecmp((string)$priority->getDesc(), $name) === 0
-                || strcasecmp((string)$priority->getTag(), $name) === 0) {
+            if (
+                strcasecmp((string)$priority->getDesc(), $name) === 0
+                || strcasecmp((string)$priority->getTag(), $name) === 0
+            ) {
                 return (int)$priority->getId();
             }
         }

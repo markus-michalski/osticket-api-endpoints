@@ -24,9 +24,10 @@ require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
  * - staffId: Assign to staff member
  * - parentTicketNumber: Make ticket a subticket (provide ticket NUMBER, not ID)
  */
-class UpdateTicketEndpointTest extends TestCase {
-
-    protected function setUp(): void {
+class UpdateTicketEndpointTest extends TestCase
+{
+    protected function setUp(): void
+    {
         // Reset all mock data before each test
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
@@ -45,7 +46,8 @@ class UpdateTicketEndpointTest extends TestCase {
      * Verifies that a ticket's department can be changed
      * and the validation is properly enforced.
      */
-    public function testUpdateTicketDepartment(): void {
+    public function testUpdateTicketDepartment(): void
+    {
         // Setup: Create departments
         $oldDept = new Dept(['id' => 1, 'name' => 'Sales', 'active' => true]);
         Dept::$mockData[1] = $oldDept;
@@ -83,7 +85,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test department validation: inactive department rejected
      */
-    public function testRejectsInactiveDepartment(): void {
+    public function testRejectsInactiveDepartment(): void
+    {
         // Setup: Create inactive department
         $inactiveDept = new Dept(['id' => 99, 'name' => 'Closed Department', 'active' => false]);
         Dept::$mockData[99] = $inactiveDept;
@@ -117,7 +120,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test department validation: non-existent department rejected
      */
-    public function testRejectsNonExistentDepartment(): void {
+    public function testRejectsNonExistentDepartment(): void
+    {
         $ticket = new Ticket([
             'id' => 123,
             'number' => '781258',
@@ -147,7 +151,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test successful status update
      */
-    public function testUpdateTicketStatus(): void {
+    public function testUpdateTicketStatus(): void
+    {
         // Setup: Create statuses
         $openStatus = new TicketStatus(['id' => 1, 'name' => 'Open']);
         TicketStatus::$mockData[1] = $openStatus;
@@ -183,7 +188,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test status validation: non-existent status rejected
      */
-    public function testRejectsNonExistentStatus(): void {
+    public function testRejectsNonExistentStatus(): void
+    {
         $ticket = new Ticket([
             'id' => 123,
             'number' => '781258',
@@ -213,7 +219,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test successful help topic update
      */
-    public function testUpdateTicketTopic(): void {
+    public function testUpdateTicketTopic(): void
+    {
         // Setup: Create topics
         $oldTopic = new Topic(['id' => 1, 'name' => 'General', 'active' => true]);
         Topic::$mockData[1] = $oldTopic;
@@ -249,7 +256,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test topic validation: inactive topic rejected
      */
-    public function testRejectsInactiveTopic(): void {
+    public function testRejectsInactiveTopic(): void
+    {
         $inactiveTopic = new Topic(['id' => 99, 'name' => 'Deprecated Topic', 'active' => false]);
         Topic::$mockData[99] = $inactiveTopic;
 
@@ -282,7 +290,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test successful SLA assignment
      */
-    public function testUpdateTicketSla(): void {
+    public function testUpdateTicketSla(): void
+    {
         // Setup: Create SLA
         $sla = new SLA(['id' => 2, 'name' => '24h Response', 'active' => true]);
         SLA::$mockData[2] = $sla;
@@ -315,7 +324,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test SLA validation: inactive SLA rejected
      */
-    public function testRejectsInactiveSla(): void {
+    public function testRejectsInactiveSla(): void
+    {
         $inactiveSla = new SLA(['id' => 99, 'name' => 'Old SLA', 'active' => false]);
         SLA::$mockData[99] = $inactiveSla;
 
@@ -348,7 +358,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test successful staff assignment
      */
-    public function testUpdateTicketStaffAssignment(): void {
+    public function testUpdateTicketStaffAssignment(): void
+    {
         // Setup: Create staff
         $staff = new Staff(['id' => 10, 'name' => 'John Doe', 'active' => true, 'departments' => [1]]);
         Staff::$mockData[10] = $staff;
@@ -381,7 +392,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test staff validation: inactive staff rejected
      */
-    public function testRejectsInactiveStaff(): void {
+    public function testRejectsInactiveStaff(): void
+    {
         $inactiveStaff = new Staff(['id' => 99, 'name' => 'Former Employee', 'active' => false]);
         Staff::$mockData[99] = $inactiveStaff;
 
@@ -414,7 +426,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test successful parent ticket assignment (subticket creation)
      */
-    public function testUpdateTicketParentAssignment(): void {
+    public function testUpdateTicketParentAssignment(): void
+    {
         // Setup: Create parent ticket
         $parentTicket = new Ticket([
             'id' => 500,
@@ -455,7 +468,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test parent ticket validation: parent cannot be a child itself
      */
-    public function testRejectsParentThatIsAlreadyChild(): void {
+    public function testRejectsParentThatIsAlreadyChild(): void
+    {
         // Setup: Create ticket that is already a child
         $alreadyChildTicket = new Ticket([
             'id' => 600,
@@ -497,7 +511,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test 404 error when ticket to update is not found
      */
-    public function testReturns404WhenTicketNotFound(): void {
+    public function testReturns404WhenTicketNotFound(): void
+    {
         $apiKey = new API([
             'key' => 'test-api-key',
             'can_update_tickets' => true
@@ -519,7 +534,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test 403 error when API key lacks UPDATE permission
      */
-    public function testReturns403WhenApiKeyLacksUpdatePermission(): void {
+    public function testReturns403WhenApiKeyLacksUpdatePermission(): void
+    {
         // Setup: Create ticket
         $ticket = new Ticket([
             'id' => 123,
@@ -551,7 +567,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test updating multiple properties at once
      */
-    public function testUpdateMultiplePropertiesSimultaneously(): void {
+    public function testUpdateMultiplePropertiesSimultaneously(): void
+    {
         // Setup: Create all required objects
         $dept = new Dept(['id' => 5, 'name' => 'Support', 'active' => true]);
         Dept::$mockData[5] = $dept;
@@ -609,7 +626,8 @@ class UpdateTicketEndpointTest extends TestCase {
      * Verifies idempotency: updating a field to its current value
      * should succeed without errors.
      */
-    public function testUpdateWithSameValueIsIdempotent(): void {
+    public function testUpdateWithSameValueIsIdempotent(): void
+    {
         // Setup
         $dept = new Dept(['id' => 5, 'name' => 'Support', 'active' => true]);
         Dept::$mockData[5] = $dept;
@@ -645,7 +663,8 @@ class UpdateTicketEndpointTest extends TestCase {
      * parentTicketNumber is resolved by ticket number only; an internal
      * ticket ID is not accepted.
      */
-    public function testParentTicketLookupPriorityNumberBeforeId(): void {
+    public function testParentTicketLookupPriorityNumberBeforeId(): void
+    {
         // Setup: Parent ticket
         $parentTicket = new Ticket([
             'id' => 100,
@@ -686,7 +705,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test adding an internal note to a ticket
      */
-    public function testAddInternalNote(): void {
+    public function testAddInternalNote(): void
+    {
         $ticket = new Ticket([
             'id' => 999,
             'number' => '999999',
@@ -715,7 +735,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test adding internal note with custom title
      */
-    public function testAddInternalNoteWithCustomTitle(): void {
+    public function testAddInternalNoteWithCustomTitle(): void
+    {
         $ticket = new Ticket([
             'id' => 1000,
             'number' => '1000',
@@ -745,7 +766,8 @@ class UpdateTicketEndpointTest extends TestCase {
      * data-URI form, a JSON or XML body has been through osTicket's parser
      * fixup already. Both reach postNote() in osTicket's internal form.
      */
-    public function testNoteAttachmentsAreAcceptedInBothForms(): void {
+    public function testNoteAttachmentsAreAcceptedInBothForms(): void
+    {
         $ticket = new Ticket(['id' => 1000, 'number' => '1000', 'subject' => 'Test Ticket']);
         Ticket::$mockDataByNumber['1000'] = $ticket;
         API::$mockData['test-key'] = new API(['key' => 'test-api-key', 'can_update_tickets' => true]);
@@ -768,7 +790,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test combining note with status change
      */
-    public function testAddNoteWithStatusChange(): void {
+    public function testAddNoteWithStatusChange(): void
+    {
         // Add mock status
         $closedStatus = new TicketStatus(['id' => 3, 'name' => 'Closed', 'state' => 'closed']);
         TicketStatus::$mockData[3] = $closedStatus;
@@ -802,7 +825,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test that empty note is ignored
      */
-    public function testEmptyNoteIsIgnored(): void {
+    public function testEmptyNoteIsIgnored(): void
+    {
         $ticket = new Ticket([
             'id' => 1003,
             'number' => '1003',
@@ -828,7 +852,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test that note requires UPDATE permission
      */
-    public function testNoteRequiresUpdatePermission(): void {
+    public function testNoteRequiresUpdatePermission(): void
+    {
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('not authorized to update');
 
@@ -858,7 +883,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test successful due date update with valid ISO 8601 date
      */
-    public function testUpdateTicketDueDate(): void {
+    public function testUpdateTicketDueDate(): void
+    {
         $ticket = new Ticket([
             'id' => 2001,
             'number' => '2001',
@@ -885,7 +911,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test due date update with datetime (includes time)
      */
-    public function testUpdateTicketDueDateWithTime(): void {
+    public function testUpdateTicketDueDateWithTime(): void
+    {
         $ticket = new Ticket([
             'id' => 2002,
             'number' => '2002',
@@ -912,7 +939,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test clearing due date by setting null
      */
-    public function testClearDueDate(): void {
+    public function testClearDueDate(): void
+    {
         $ticket = new Ticket([
             'id' => 2003,
             'number' => '2003',
@@ -939,7 +967,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test invalid date format is rejected
      */
-    public function testRejectsInvalidDateFormat(): void {
+    public function testRejectsInvalidDateFormat(): void
+    {
         $ticket = new Ticket([
             'id' => 2004,
             'number' => '2004',
@@ -968,7 +997,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test due date update combined with status update
      */
-    public function testDueDateWithStatusUpdate(): void {
+    public function testDueDateWithStatusUpdate(): void
+    {
         $openStatus = new TicketStatus(['id' => 1, 'name' => 'Open']);
         TicketStatus::$mockData[1] = $openStatus;
 
@@ -1001,7 +1031,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test that updating with same due date is idempotent
      */
-    public function testDueDateUpdateIsIdempotent(): void {
+    public function testDueDateUpdateIsIdempotent(): void
+    {
         $ticket = new Ticket([
             'id' => 2006,
             'number' => '2006',
@@ -1028,7 +1059,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Test ISO 8601 format with timezone is handled
      */
-    public function testDueDateWithTimezone(): void {
+    public function testDueDateWithTimezone(): void
+    {
         $ticket = new Ticket([
             'id' => 2007,
             'number' => '2007',
@@ -1061,7 +1093,8 @@ class UpdateTicketEndpointTest extends TestCase {
     /**
      * Seed priorities and a ticket at "Normal" (2) with an UPDATE key.
      */
-    private function seedPriorityTicket(int $ticketId, string $number): void {
+    private function seedPriorityTicket(int $ticketId, string $number): void
+    {
         DynamicFormEntry::$withoutPriority = [];
         foreach ([1 => 'Low', 2 => 'Normal', 3 => 'High', 4 => 'Emergency'] as $id => $name) {
             Priority::$mockData[$id] = new Priority(['id' => $id, 'name' => $name]);
@@ -1080,7 +1113,8 @@ class UpdateTicketEndpointTest extends TestCase {
         ]);
     }
 
-    public function testUpdatePriorityById(): void {
+    public function testUpdatePriorityById(): void
+    {
         $this->seedPriorityTicket(3001, '300001');
 
         $result = (new ExtendedTicketApiController())->update('300001', ['priorityId' => 4]);
@@ -1088,7 +1122,8 @@ class UpdateTicketEndpointTest extends TestCase {
         $this->assertEquals(4, $result->getPriorityId());
     }
 
-    public function testUpdatePriorityByName(): void {
+    public function testUpdatePriorityByName(): void
+    {
         $this->seedPriorityTicket(3002, '300002');
 
         $result = (new ExtendedTicketApiController())->update('300002', ['priorityId' => 'high']);
@@ -1096,7 +1131,8 @@ class UpdateTicketEndpointTest extends TestCase {
         $this->assertEquals(3, $result->getPriorityId());
     }
 
-    public function testUpdatePriorityViaDocumentedAlias(): void {
+    public function testUpdatePriorityViaDocumentedAlias(): void
+    {
         $this->seedPriorityTicket(3006, '300006');
 
         $result = (new ExtendedTicketApiController())->update('300006', ['priority' => 'Emergency']);
@@ -1104,7 +1140,8 @@ class UpdateTicketEndpointTest extends TestCase {
         $this->assertEquals(4, $result->getPriorityId());
     }
 
-    public function testUpdatePriorityUnknownNameIsRejected(): void {
+    public function testUpdatePriorityUnknownNameIsRejected(): void
+    {
         $this->seedPriorityTicket(3003, '300003');
 
         $this->expectException(Exception::class);
@@ -1113,7 +1150,8 @@ class UpdateTicketEndpointTest extends TestCase {
         (new ExtendedTicketApiController())->update('300003', ['priorityId' => 'Urgent']);
     }
 
-    public function testUpdatePriorityWithoutPriorityFieldIsRejected(): void {
+    public function testUpdatePriorityWithoutPriorityFieldIsRejected(): void
+    {
         $this->seedPriorityTicket(3004, '300004');
         DynamicFormEntry::$withoutPriority = [3004];
 
@@ -1123,7 +1161,8 @@ class UpdateTicketEndpointTest extends TestCase {
         (new ExtendedTicketApiController())->update('300004', ['priorityId' => 3]);
     }
 
-    public function testUpdatePriorityUnchangedIsNoOp(): void {
+    public function testUpdatePriorityUnchangedIsNoOp(): void
+    {
         $this->seedPriorityTicket(3005, '300005');
         // Would throw if the controller tried to write.
         DynamicFormEntry::$withoutPriority = [3005];

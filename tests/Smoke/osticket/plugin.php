@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Manages the plugin in the smoke test's osTicket through osTicket's own
  * plugin classes, the way the admin panel does.

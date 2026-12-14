@@ -8,9 +8,10 @@ use PHPUnit\Framework\TestCase;
  *
  * Tests für format-Parameter Validierung (markdown/html/text)
  */
-class FormatParameterTest extends TestCase {
-
-    public function testAcceptsMarkdownFormat(): void {
+class FormatParameterTest extends TestCase
+{
+    public function testAcceptsMarkdownFormat(): void
+    {
         $controller = $this->createController();
 
         $result = $controller->validateFormat('markdown');
@@ -18,7 +19,8 @@ class FormatParameterTest extends TestCase {
         $this->assertEquals('markdown', $result);
     }
 
-    public function testAcceptsHtmlFormat(): void {
+    public function testAcceptsHtmlFormat(): void
+    {
         $controller = $this->createController();
 
         $result = $controller->validateFormat('html');
@@ -26,7 +28,8 @@ class FormatParameterTest extends TestCase {
         $this->assertEquals('html', $result);
     }
 
-    public function testAcceptsTextFormat(): void {
+    public function testAcceptsTextFormat(): void
+    {
         $controller = $this->createController();
 
         $result = $controller->validateFormat('text');
@@ -34,7 +37,8 @@ class FormatParameterTest extends TestCase {
         $this->assertEquals('text', $result);
     }
 
-    public function testRejectsInvalidFormat(): void {
+    public function testRejectsInvalidFormat(): void
+    {
         $controller = $this->createController();
 
         $this->expectException(Exception::class);
@@ -43,7 +47,8 @@ class FormatParameterTest extends TestCase {
         $controller->validateFormat('invalid');
     }
 
-    public function testNormalizesFormatToLowercase(): void {
+    public function testNormalizesFormatToLowercase(): void
+    {
         $controller = $this->createController();
 
         $result = $controller->validateFormat('MARKDOWN');
@@ -51,7 +56,8 @@ class FormatParameterTest extends TestCase {
         $this->assertEquals('markdown', $result);
     }
 
-    public function testTrimsWhitespaceFromFormat(): void {
+    public function testTrimsWhitespaceFromFormat(): void
+    {
         $controller = $this->createController();
 
         $result = $controller->validateFormat('  html  ');
@@ -59,7 +65,8 @@ class FormatParameterTest extends TestCase {
         $this->assertEquals('html', $result);
     }
 
-    public function testRejectsEmptyFormat(): void {
+    public function testRejectsEmptyFormat(): void
+    {
         $controller = $this->createController();
 
         $this->expectException(Exception::class);
@@ -68,7 +75,8 @@ class FormatParameterTest extends TestCase {
         $controller->validateFormat('');
     }
 
-    public function testRejectsNullFormat(): void {
+    public function testRejectsNullFormat(): void
+    {
         $controller = $this->createController();
 
         $this->expectException(Exception::class);
@@ -77,7 +85,8 @@ class FormatParameterTest extends TestCase {
         $controller->validateFormat(null);
     }
 
-    private function createController() {
+    private function createController()
+    {
         // Controller existiert noch nicht - RED Phase!
         require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
         return new ExtendedTicketApiController();

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Request body parser of the plugin's routes
  *
