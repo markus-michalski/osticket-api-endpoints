@@ -82,9 +82,14 @@ class ExtendedTicketApiController extends TicketApiController
 
     /**
      * Initialize controller with extracted services
+     *
+     * @param string|null $sapi Interface of the request ('http' or 'cli'); core's
+     *                          ApiController works it out when null and needs it
+     *                          to read the body and to report errors
      */
-    public function __construct()
+    public function __construct($sapi = null)
     {
+        parent::__construct($sapi);
         $this->validator = TicketValidatorService::getInstance();
         $this->permissionChecker = PermissionChecker::getInstance();
         $this->ticketService = TicketService::getInstance();

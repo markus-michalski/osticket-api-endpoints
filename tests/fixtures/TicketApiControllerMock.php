@@ -7,6 +7,24 @@ class TicketApiController
 {
     protected $lastError = null;
 
+    /** Like core's ApiController: where the request comes from, 'http' or 'cli' */
+    private $sapi;
+
+    /**
+     * Like core's ApiController::__construct(): without an interface it
+     * asks osTicket::is_cli(), which is false for a web request
+     */
+    public function __construct($sapi = null)
+    {
+        $this->sapi = $sapi ?: 'http';
+    }
+
+    /** Core's ApiController::isCli(), unchanged */
+    public function isCli()
+    {
+        return (strcasecmp($this->sapi, 'cli') === 0);
+    }
+
     /**
      * Simulated parsed request body: the whole payload getRequest() returns.
      *
