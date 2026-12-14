@@ -21,7 +21,10 @@ final class LegacyScriptsSmokeTest extends SmokeTestCase
     private const API_DIR = self::OSTICKET_ROOT . 'api/';
     private const FIXTURES = __DIR__ . '/../fixtures/';
 
-    /** Shipped name => fixture */
+    /**
+     * Shipped name => fixture whose content is put under that name (a 1.0.0
+     * script also under a second shipped name)
+     */
     private const SCRIPTS = [
         'tickets-get.php' => 'legacy-scripts/v2.5.0-tickets-get.txt',
         'tickets-delete.php' => 'legacy-scripts/v1.0.0-tickets-get.txt',
@@ -95,12 +98,20 @@ final class LegacyScriptsSmokeTest extends SmokeTestCase
     public function theUpgradeKeepsFilesThatAreNotThePlugins(): void
     {
         // A file with a shipped name but foreign content stays
+        $current = self::pluginAction('installed-version');
         file_put_contents(self::API_DIR . 'tickets-stats.php', "<?php\n// written by the admin\n");
         try {
             self::pluginAction('set-installed-version', '2.4.0');
-            self::request('GET', '/tickets/statuses.json', self::keyWithAllPermissions());
+            $response = self::request('GET', '/tickets/statuses.json', self::keyWithAllPermissions());
+            $this->assertSame(200, $response->status, $response->body);
 
             clearstatcache();
+            // The upgrade ran: the plugin's own scripts are gone and the version moved on
+            foreach (array_keys(self::SCRIPTS) as $name) {
+                $this->assertFileDoesNotExist(self::API_DIR . $name);
+            }
+            $this->assertSame($current, self::pluginAction('installed-version'));
+            // ... and left the file that is not the plugin's
             $this->assertFileExists(self::API_DIR . 'tickets-stats.php');
             $this->assertFileExists(self::API_DIR . 'index.php');
             $this->assertFileExists(self::API_DIR . 'http.php');

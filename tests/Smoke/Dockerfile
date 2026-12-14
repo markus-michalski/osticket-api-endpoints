@@ -15,7 +15,7 @@ RUN apt-get update \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL -o /tmp/osticket.zip \
+RUN curl -fsSL --retry 3 --retry-connrefused -o /tmp/osticket.zip \
         "https://github.com/osTicket/osTicket/releases/download/v${OSTICKET_VERSION}/osTicket-v${OSTICKET_VERSION}.zip" \
     && echo "${OSTICKET_SHA256}  /tmp/osticket.zip" | sha256sum -c - \
     && unzip -q /tmp/osticket.zip 'upload/*' -d /tmp/osticket \

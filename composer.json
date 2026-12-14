@@ -26,7 +26,10 @@
         "test": "phpunit",
         "test:unit": "phpunit --testsuite Unit",
         "test:integration": "phpunit --testsuite Integration",
-        "test:smoke": "tests/Smoke/run.sh",
+        "test:smoke": [
+            "Composer\\Config::disableProcessTimeout",
+            "tests/Smoke/run.sh"
+        ],
         "test:coverage": "phpunit --coverage-html coverage"
     }
 }

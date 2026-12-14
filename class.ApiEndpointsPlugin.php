@@ -190,12 +190,11 @@ class ApiEndpointsPlugin extends Plugin {
             // 403 for a key that may not create tickets
             $key = $controller->requireCreatePermission($controller->requireApiKey());
 
-            // Parse the request body and merge it into $_POST. This route
-            // replaces osTicket's own ^/tickets\.(xml|json|email)$ route, so it
-            // must support the same body formats (JSON and XML); the parser
-            // applies osTicket's own fixup. php://input is read exactly once;
-            // create() below reads the merged $_POST instead of parsing the
-            // body again.
+            // Parse the request body into $_POST. This route replaces
+            // osTicket's own ^/tickets\.(xml|json|email)$ route, so it must
+            // support the same body formats (JSON and XML); the parser applies
+            // osTicket's own fixup. php://input is read exactly once; create()
+            // below reads the parsed $_POST instead of parsing the body again.
             //
             // Not parsed here:
             // - 'email': its raw body is consumed by the core create() path

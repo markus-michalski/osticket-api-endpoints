@@ -7,7 +7,9 @@
  * way (ValidationException, 400):
  *
  * - form-encoded and multipart bodies: PHP has already put them in $_POST
- *   (a form-encoded body that is JSON or XML is none, see isFormBody())
+ *   (a form-encoded body that starts like the URL's format is not treated as
+ *   a form, see isFormBody(); a form-encoded body on PATCH or PUT, which PHP
+ *   does not parse, is parsed from the body, see formFields())
  * - otherwise the URL's format decides, as in osTicket's own create route:
  *   .json is decoded here and then passed through osTicket's JSON fixup
  *   (attachments given as data URIs become name/type/data entries); .xml
@@ -104,7 +106,7 @@ class ApiRequestParser
     public function parse(string $format, bool $required = true, bool $anyXmlRoot = false): array
     {
         if ($this->isFormBody($format)) {
-            $data = $_POST;
+            $data = $this->formFields();
         } else {
             $data = match (strtolower($format)) {
                 'json' => $this->parseJson($this->body()),
@@ -121,6 +123,33 @@ class ApiRequestParser
         }
 
         return $data;
+    }
+
+    /**
+     * The fields of a form body
+     *
+     * PHP fills $_POST for POST requests only (and for a POST that osTicket
+     * turns into another method through `_method`). A form-encoded body on
+     * PATCH or PUT, which openapi.yaml lists for update, is parsed from the
+     * body. Multipart bodies of those methods are not parsed by PHP and stay
+     * empty.
+     *
+     * @return array<mixed>
+     */
+    private function formFields(): array
+    {
+        if ($_POST !== []) {
+            return $_POST;
+        }
+
+        $contentType = strtolower(trim((string)($_SERVER['CONTENT_TYPE'] ?? '')));
+        if (!str_starts_with($contentType, 'application/x-www-form-urlencoded')) {
+            return [];
+        }
+
+        parse_str($this->body(), $fields);
+
+        return $fields;
     }
 
     /**

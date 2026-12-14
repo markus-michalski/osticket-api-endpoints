@@ -22,6 +22,9 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
      */
     private static ?array $statusIds = null;
 
+    /** The second department of a fresh osTicket 1.18.5; the first, Support, is the default */
+    private const SALES = 2;
+
     // ---------------------------------------------------------------
     // Create
     // ---------------------------------------------------------------
@@ -30,11 +33,20 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
     public function createFromJsonReturns201WithTheTicketNumber(): void
     {
         $subject = self::uniqueSubject('Create JSON');
-        $number = self::createTicket($subject, ['departmentId' => 1, 'format' => 'html']);
+        $number = self::createTicket($subject, ['departmentId' => self::SALES]);
 
         $ticket = self::request('GET', "/tickets/{$number}.json", self::keyWithAllPermissions())->json();
         $this->assertSame($number, (string)$ticket['number']);
         $this->assertSame($subject, $ticket['subject']);
+        $this->assertSame('Sales', $ticket['department']);
+    }
+
+    #[Test]
+    public function createWithoutADepartmentUsesTheDefault(): void
+    {
+        $number = self::createTicket(self::uniqueSubject('Create default department'));
+
+        $ticket = self::request('GET', "/tickets/{$number}.json", self::keyWithAllPermissions())->json();
         $this->assertSame('Support', $ticket['department']);
     }
 
@@ -48,7 +60,7 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
             . '<email>smoke.tester@example.com</email>'
             . '<subject>' . htmlspecialchars($subject, ENT_XML1) . '</subject>'
             . '<message type="text/plain">Created by the smoke test.</message>'
-            . '<departmentId>1</departmentId>'
+            . '<departmentId>' . self::SALES . '</departmentId>'
             . '</ticket>';
 
         $response = self::request('POST', '/tickets.xml', self::keyWithAllPermissions(), $body);
@@ -57,7 +69,7 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
         $number = trim($response->body);
         $ticket = self::request('GET', "/tickets/{$number}.json", self::keyWithAllPermissions())->json();
         $this->assertSame($subject, $ticket['subject']);
-        $this->assertSame('Support', $ticket['department']);
+        $this->assertSame('Sales', $ticket['department']);
     }
 
     #[Test]
@@ -89,6 +101,15 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
         ], JSON_THROW_ON_ERROR));
 
         self::assertJsonError(403, $response);
+
+        $xml = self::request(
+            'POST',
+            '/tickets.xml',
+            self::keyWithoutPermissions(),
+            '<ticket><name>Smoke Tester</name><email>smoke.tester@example.com</email>'
+                . '<subject>Not allowed</subject><message>Must not be created.</message></ticket>'
+        );
+        self::assertXmlError(403, $xml);
     }
 
     #[Test]
@@ -106,6 +127,17 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
 
         self::assertJsonError(500, $response);
         $this->assertStringContainsString('Unable to create new ticket', $response->json()['message']);
+
+        $xml = self::request(
+            'POST',
+            '/tickets.xml',
+            self::keyWithAllPermissions(),
+            '<ticket alert="false" autorespond="false"><name>Smoke Tester</name>'
+                . '<subject>' . htmlspecialchars(self::uniqueSubject('Invalid XML'), ENT_XML1) . '</subject>'
+                . '<message>Missing email.</message></ticket>'
+        );
+        self::assertXmlError(500, $xml);
+        $this->assertStringContainsString('Unable to create new ticket', (string)$xml->xml()->message);
     }
 
     #[Test]
@@ -121,13 +153,14 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
             'email' => 'smoke.tester@example.com',
             'subject' => $subject,
             'message' => 'Created by the smoke test.',
-            'departmentId' => 1,
+            'departmentId' => self::SALES,
         ], JSON_THROW_ON_ERROR), ['Content-Type' => 'application/x-www-form-urlencoded']);
 
         $this->assertSame(201, $response->status, $response->body);
         $ticket = self::request('GET', '/tickets/' . trim($response->body) . '.json', self::keyWithAllPermissions())->json();
         $this->assertSame($subject, $ticket['subject']);
-        $this->assertSame('Support', $ticket['department']);
+        // The plugin's own parameter was read from the body
+        $this->assertSame('Sales', $ticket['department']);
     }
 
     #[Test]
@@ -141,12 +174,13 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
             'email' => 'smoke.tester@example.com',
             'subject' => $subject,
             'message' => 'Created by the smoke test.',
-            'departmentId' => 1,
+            'departmentId' => self::SALES,
         ]), ['Content-Type' => 'application/x-www-form-urlencoded']);
 
         $this->assertSame(201, $response->status, $response->body);
         $ticket = self::request('GET', '/tickets/' . trim($response->body) . '.json', self::keyWithAllPermissions())->json();
         $this->assertSame($subject, $ticket['subject']);
+        $this->assertSame('Sales', $ticket['department']);
     }
 
     #[Test]
@@ -242,6 +276,43 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
             'Reopened by the smoke test',
             json_encode($ticket['thread'], JSON_THROW_ON_ERROR)
         );
+    }
+
+    #[Test]
+    public function updateFromAJsonBodySentAsFormContentType(): void
+    {
+        // What curl -X PATCH -d '{...}' sends without -H
+        $number = self::createTicket(self::uniqueSubject('Update form content type'));
+
+        $response = self::request(
+            'PATCH',
+            "/tickets/{$number}.json",
+            self::keyWithAllPermissions(),
+            json_encode(['statusId' => self::statusId('Closed')], JSON_THROW_ON_ERROR),
+            ['Content-Type' => 'application/x-www-form-urlencoded']
+        );
+
+        $this->assertSame(200, $response->status, $response->body);
+        $ticket = self::request('GET', "/tickets/{$number}.json", self::keyWithAllPermissions())->json();
+        $this->assertSame('Closed', $ticket['status']);
+    }
+
+    #[Test]
+    public function updateFromFormFields(): void
+    {
+        $number = self::createTicket(self::uniqueSubject('Update form fields'));
+
+        $response = self::request(
+            'PATCH',
+            "/tickets/{$number}.json",
+            self::keyWithAllPermissions(),
+            http_build_query(['statusId' => self::statusId('Closed')]),
+            ['Content-Type' => 'application/x-www-form-urlencoded']
+        );
+
+        $this->assertSame(200, $response->status, $response->body);
+        $ticket = self::request('GET', "/tickets/{$number}.json", self::keyWithAllPermissions())->json();
+        $this->assertSame('Closed', $ticket['status']);
     }
 
     #[Test]
@@ -369,7 +440,7 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
     public static function endpointsOfAKey(): iterable
     {
         yield 'get' => ['GET', '/tickets/%s.json', null];
-        yield 'update' => ['PATCH', '/tickets/%s.json', '{"note":"x"}'];
+        yield 'update' => ['PATCH', '/tickets/%s.json', '{"note":"smoke-note-that-must-not-be-saved"}'];
         yield 'delete' => ['DELETE', '/tickets/%s.json', null];
         yield 'search' => ['GET', '/tickets/search.json?query=x', null];
         yield 'stats' => ['GET', '/tickets/stats.json', null];
@@ -385,9 +456,13 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
         $response = self::request($method, sprintf($path, $number), self::keyWithoutPermissions(), $body);
 
         self::assertJsonError(403, $response);
-        // The ticket is untouched
+        // The ticket is untouched: it exists, and the note of the update is not in it
         $ticket = self::request('GET', "/tickets/{$number}.json", self::keyWithAllPermissions());
         $this->assertSame(200, $ticket->status);
+        $this->assertStringNotContainsString(
+            'smoke-note-that-must-not-be-saved',
+            json_encode($ticket->json()['thread'], JSON_THROW_ON_ERROR)
+        );
     }
 
     #[Test]
@@ -424,12 +499,13 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
     }
 
     #[Test]
-    public function osTicketsOwnRoutesStillAnswer(): void
+    public function anUnknownUrlGetsOsTicketsOwnAnswer(): void
     {
-        // A URL neither the plugin nor osTicket knows: osTicket's own answer
+        // A URL neither the plugin nor osTicket knows
         $response = self::request('GET', '/no-such-endpoint.json', self::keyWithAllPermissions());
 
         $this->assertSame(400, $response->status, $response->body);
+        $this->assertStringContainsString('URL not supported', $response->body);
     }
 
     private static function statusId(string $name): int

@@ -10,7 +10,8 @@
 #   SMOKE_KEEP=1     keep the stack after the run (remove it with
 #                    docker compose -p <project> down -v)
 #   SMOKE_PROJECT=x  compose project name (default:
-#                    osticket-api-endpoints-smoke-php<version>)
+#                    osticket-api-endpoints-smoke-php<version>-<hash of this
+#                    directory>, so checkouts and worktrees do not share one)
 #
 # Needs Docker with Compose v2 and `composer install` in this repository
 # (the tests run with its vendor/bin/phpunit).
@@ -19,7 +20,8 @@ set -euo pipefail
 php_version="${1:-8.3}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-project="${SMOKE_PROJECT:-osticket-api-endpoints-smoke-php${php_version//./}}"
+path_hash="$(printf '%s' "$root" | sha1sum | cut -c1-8)"
+project="${SMOKE_PROJECT:-osticket-api-endpoints-smoke-php${php_version//./}-${path_hash}}"
 plugin_dir="include/plugins/api-endpoints"
 
 if [ ! -x "$root/vendor/bin/phpunit" ]; then
@@ -42,6 +44,8 @@ finish() {
 }
 trap finish EXIT
 
+# A stack kept by SMOKE_KEEP=1 still holds an installed osTicket
+"${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
 "${compose[@]}" up --build --detach --wait
 "${compose[@]}" exec -T -u www-data osticket php "$plugin_dir/tests/Smoke/osticket/install.php"
 "${compose[@]}" exec -T -u www-data osticket php "$plugin_dir/tests/Smoke/osticket/plugin.php" install

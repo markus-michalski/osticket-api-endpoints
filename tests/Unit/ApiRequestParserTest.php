@@ -73,6 +73,47 @@ class ApiRequestParserTest extends TestCase
     }
 
     /**
+     * PHP fills $_POST for POST only: a form on PATCH or PUT (which
+     * openapi.yaml lists for update) arrives only in the body
+     */
+    #[Test]
+    public function formFieldsOfAPatchRequestComeFromTheBody(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_POST = [];
+
+        $this->assertSame(
+            ['note' => 'Hi there', 'statusId' => '3'],
+            $this->parser('note=Hi%20there&statusId=3')->parse('json')
+        );
+        $this->assertSame(['note' => 'Hi'], $this->parser('note=Hi')->parse('xml'));
+    }
+
+    #[Test]
+    public function formFieldsPhpHasParsedAreNotParsedAgain(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+        $_POST = ['note' => 'from post'];
+        $reads = 0;
+        $parser = new ApiRequestParser(function () use (&$reads): string {
+            $reads++;
+            return 'note=from+body';
+        });
+
+        $this->assertSame(['note' => 'from post'], $parser->parse('json'));
+        $this->assertSame(1, $reads, 'only the format check reads the body');
+    }
+
+    #[Test]
+    public function anEmptyMultipartBodyIsNoData(): void
+    {
+        $_SERVER['CONTENT_TYPE'] = 'multipart/form-data; boundary=x';
+        $_POST = [];
+
+        $this->assertRejected('No data provided', fn() => $this->parser('--x--')->parse('json'));
+    }
+
+    /**
      * What curl sends for a body without a content type, and so what
      * osTicket's own sample client (scripts/api_ticket_create.php) sends:
      * osTicket's create route reads the body by the URL format
