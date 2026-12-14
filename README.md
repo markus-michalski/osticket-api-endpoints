@@ -11,7 +11,7 @@ Extends osTicket's REST API with powerful endpoints for advanced ticket manageme
 - Granular API Key Permissions per endpoint
 - Name-Based Filters (human-readable names instead of IDs)
 - No Core Modifications (Signal-based architecture, update-safe)
-- TDD-Tested with 168 tests
+- Unit, integration and smoke tests against a real osTicket 1.18.5
 
 ## Requirements
 

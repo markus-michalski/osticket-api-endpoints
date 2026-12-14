@@ -26,20 +26,31 @@ composer install
 Signal-based plugin architecture — no core modifications required:
 
 ```
-plugin.php              # Plugin metadata
-class.*.php             # Plugin classes
-api/                    # API endpoint handlers
-tests/                  # PHPUnit tests
+plugin.php                    # Plugin metadata
+class.ApiEndpointsPlugin.php  # Plugin class: signal, routes, create handler, upgrade
+config.php                    # Settings and the API key permission table
+lib/                          # Routes, handlers, controllers, services, enums
+controllers/                  # Entry points for leftover scripts of old versions (answer 404)
+openapi.yaml, docs/           # API reference
+tests/                        # Unit, Integration, Smoke, Release and PHPStan helpers
 ```
+
+The plugin is installed and released from the `osticket-plugins` monorepo
+(`/include/plugins/api-endpoints`); `plugin.php` and the README link there. This
+repository is where it is developed and tested.
 
 ### Adding a New API Endpoint
 
-1. Create the endpoint handler in `api/`
-2. Register the route via osTicket's signal system
-3. Add granular API key permission if needed
-4. Write tests (TDD preferred, 168 existing tests)
+1. Add the route in `lib/ApiEndpointRoutes.php` and its handler in `lib/ApiEndpointHandlers.php`
+2. Put the logic in a controller or service under `lib/`
+3. Add a permission column to `lib/Enums/Permission.php` if the endpoint needs its own
+4. Write the tests first (unit or integration), then a smoke test for the real route
+5. Document the endpoint in `openapi.yaml` and `CHANGELOG.md` (under `[Unreleased]`)
 
 ## Testing
+
+There is no PHP on the host: run the commands below in a container, for example
+`docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app php:8.3-cli vendor/bin/phpunit`.
 
 ```bash
 # Run all tests
