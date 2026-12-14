@@ -8,6 +8,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Nothing yet
+
+### Changed
+- Nothing yet
+
+### Deprecated
+- Nothing yet
+
+### Removed
+- Nothing yet
+
+### Fixed
+- Nothing yet
+
+### Security
+- Nothing yet
+
+## [3.0.0] - 2026-12-14
+
+### Added
 - A smoke test against a real osTicket 1.18.5 (`tests/Smoke/run.sh [php-version]`, or `composer test:smoke`): it installs osTicket and the plugin from the working tree in Docker and calls ticket create, get, update, search, delete, statistics and statuses over HTTP in JSON and XML, including the API key checks, the error format, a wrong method, leftover scripts of older versions and their removal on upgrade, and disabling and uninstalling the plugin. CI runs it on PHP 8.3, 8.4 and 8.5. Attachment download is not part of it, and the subticket endpoints only with their answer when the Subticket Manager plugin is missing. (#36, #26)
 
 ### Changed
@@ -41,9 +61,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Development only, not part of the release: PHPUnit is updated to 11.5.50 or later (11.5.46 was affected by CVE-2026-24765), the unused `doctrine/instantiator` dev dependency is removed, the remaining doc-comment annotations in the tests are PHP attributes, and the test suite fails on deprecations and skipped tests. Tests that depended on the order in which they ran now pass in any order. (#25)
 - **BREAKING:** Ticket get, delete and `parentTicketNumber` on ticket creation no longer accept an internal ticket ID. Pass the ticket number; an internal ID or unknown number now returns 404. Before, a number that was not found was retried as an internal ID (see Fixed). (#19)
 
-### Deprecated
-- Nothing yet
-
 ### Removed
 - The unused admin script `assets/admin-apikey-extension.js`; it was shipped but never loaded. The permission table in the plugin settings now takes its labels and endpoints from the same list as the database columns, so the stats permission is labelled "Read Statistics". (#21)
 - The endpoint scripts in `api/` and `htaccess.template`. On upgrade the plugin removes the scripts it copied into osTicket's `/api/` in earlier versions (including those of v1.0.0) and its rewrite block from `/api/.htaccess`; other files and rules there stay untouched. To go back to an earlier version afterwards, delete and install the plugin again (or clear its "Installed Version" setting) so that version deploys its scripts again. (#17)
@@ -66,9 +83,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A JSON or XML body sent with the form-encoded content type, as `curl -d` without `-H` and osTicket's own sample client `scripts/api_ticket_create.php` send it, is read in the format of the URL on ticket creation, update and subticket link. Before, ticket creation took the plugin's own parameters (`departmentId`, `format`, `parentTicketNumber`) only from a body sent as `application/json` and ignored them otherwise, and update and subticket link did not read such a body at all. A body that starts with `{` or `[` (JSON) or `<` (XML) counts as such; other form-encoded and all multipart posts are read as form fields. Form fields sent with PATCH or PUT, which PHP does not parse and which `openapi.yaml` lists for ticket update, are now read from the body too; before, such an update answered 400 "No data provided". (#36)
 - An unknown ticket number fell back to the internal ticket ID. Get, delete and the parent lookup (`parentTicketNumber`) retried a number that was not found as an internal ID, so a mistyped or deleted number such as `123` could read, delete or become the parent of an unrelated ticket. Lookups now go by ticket number only; an unknown number returns 404. This is a breaking change for clients that pass internal IDs (see Changed). (#19)
 - XML responses could be invalid or empty. Array keys that are not valid XML element names (e.g. department names with spaces like `IT Support` in the stats output, numeric keys) became element names and produced malformed XML, and a failed conversion was still sent with status 200. Such keys are now written as `<item name="IT Support">`, and a failed conversion returns a 500 error. List items keep the `<item>` element and now carry their index as `name` attribute (`<item name="0">`); keys that are valid names, including non-ASCII ones such as `Büro`, stay plain elements (characters XML names do not allow, such as `µ` or `²`, use the `item` form). Control characters and invalid UTF-8 in keys and values are replaced with U+FFFD instead of breaking the XML or emptying the value. (#23)
-
-### Security
-- Nothing yet
 
 ## [2.5.0] - 2026-12-12
 
@@ -314,6 +328,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [2.3.2]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.3.2
 [2.3.3]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.3.3
 [2.3.4]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.3.4
-[Unreleased]: https://github.com/markus-michalski/osticket-api-endpoints/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/markus-michalski/osticket-api-endpoints/compare/v3.0.0...HEAD
 [2.4.0]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.4.0
 [2.5.0]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.5.0
+[3.0.0]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v3.0.0
