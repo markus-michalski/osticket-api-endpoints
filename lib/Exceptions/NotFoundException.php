@@ -1,4 +1,5 @@
 <?php
+
 /**
  * A ticket, file or referenced object does not exist (404)
  */

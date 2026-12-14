@@ -1,4 +1,5 @@
 <?php
+
 /**
  * The plugin's routes in osTicket's api dispatcher (api/http.php)
  *

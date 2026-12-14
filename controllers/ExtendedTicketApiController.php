@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Entry point of endpoint scripts left behind by plugin version 1.0.0
  *

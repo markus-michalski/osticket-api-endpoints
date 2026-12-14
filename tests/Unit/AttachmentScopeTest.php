@@ -27,11 +27,13 @@ class AttachmentScopeTest extends TestCase
 
     public static function defineTables(): void
     {
-        foreach ([
+        foreach (
+            [
             'ATTACHMENT_TABLE' => 'ost_attachment',
             'THREAD_ENTRY_TABLE' => 'ost_thread_entry',
             'THREAD_TABLE' => 'ost_thread',
-        ] as $name => $table) {
+            ] as $name => $table
+        ) {
             if (!defined($name)) {
                 define($name, $table);
             }

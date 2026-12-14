@@ -1,86 +1,63 @@
 <?php
 
 use ApiEndpoints\Controllers\ExtendedTicketApiController;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * RED Phase: Markdown Plugin Detection Tests
+ * Detection of the Markdown Support plugin: active when its class
+ * MarkdownThreadEntryBody exists. The plugin loads that class in bootstrap()
+ * only while it is active and its "enabled" setting is on, so an installed
+ * or active plugin without it cannot store Markdown.
  *
- * Tests für Markdown-Plugin-Erkennung via class_exists()
+ * Each test runs in its own process: a declared class cannot be removed again,
+ * so a test that declares MarkdownThreadEntryBody would decide the outcome of
+ * every later test in the same process.
  */
-class MarkdownPluginDetectionTest extends TestCase {
+class MarkdownPluginDetectionTest extends TestCase
+{
+    #[Test]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function detectsMarkdownPluginWhenClassExists(): void
+    {
+        $this->assertFalse(class_exists('MarkdownThreadEntryBody', false));
+        eval('class MarkdownThreadEntryBody {}');
 
-    protected function setUp(): void {
-        // Reset class mocks before each test
-        if (class_exists('MarkdownThreadEntryBody', false)) {
-            // Can't undefine class, so we'll use test isolation
-        }
+        $this->assertTrue($this->createController()->isMarkdownPluginActive());
     }
 
-    public function testDetectsMarkdownPluginWhenClassExists(): void {
-        // Simulate Markdown plugin being active
-        if (!class_exists('MarkdownThreadEntryBody')) {
-            eval('class MarkdownThreadEntryBody {}');
-        }
+    #[Test]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function returnsFalseWhenMarkdownPluginNotActive(): void
+    {
+        $this->assertFalse(class_exists('MarkdownThreadEntryBody', false));
 
-        $controller = $this->createController();
-        $result = $controller->isMarkdownPluginActive();
-
-        $this->assertTrue($result);
+        $this->assertFalse($this->createController()->isMarkdownPluginActive());
     }
 
-    public function testReturnsFalseWhenMarkdownPluginNotActive(): void {
-        // Skip if MarkdownThreadEntryBody class was defined in previous test
-        if (class_exists('MarkdownThreadEntryBody')) {
-            $this->markTestSkipped('Cannot test when MarkdownThreadEntryBody class exists from previous test');
-        }
-
-        $controller = $this->createController();
-
-        // Mock PluginManager to return null
-        PluginManager::getInstance()->registerPlugin('markdown-support', null);
-
-        $result = $controller->isMarkdownPluginActive();
-
-        $this->assertFalse($result);
-    }
-
-    public function testChecksPluginManagerAsSecondOption(): void {
-        $controller = $this->createController();
-
-        // Create mock plugin
-        $mockPlugin = new class {
-            public function isActive() { return true; }
+    #[Test]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function anActivePluginWithoutItsBodyClassDoesNotCount(): void
+    {
+        $this->assertFalse(class_exists('MarkdownThreadEntryBody', false));
+        $activePlugin = new class {
+            public function isActive()
+            {
+                return true;
+            }
         };
+        PluginManager::$extraActive = [$activePlugin];
 
-        PluginManager::getInstance()->registerPlugin('markdown-support', $mockPlugin);
-
-        $result = $controller->isMarkdownPluginActive();
-
-        $this->assertTrue($result);
+        $this->assertFalse($this->createController()->isMarkdownPluginActive());
     }
 
-    public function testReturnsFalseWhenPluginExistsButNotActive(): void {
-        // Skip if MarkdownThreadEntryBody class was defined in previous test
-        if (class_exists('MarkdownThreadEntryBody')) {
-            $this->markTestSkipped('Cannot test when MarkdownThreadEntryBody class exists from previous test');
-        }
-
-        $controller = $this->createController();
-
-        // Create inactive plugin
-        $mockPlugin = new class {
-            public function isActive() { return false; }
-        };
-
-        PluginManager::getInstance()->registerPlugin('markdown-support', $mockPlugin);
-
-        $result = $controller->isMarkdownPluginActive();
-
-        $this->assertFalse($result);
-    }
-
-    private function createController() {
+    private function createController(): ExtendedTicketApiController
+    {
         require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
         return new ExtendedTicketApiController();
     }

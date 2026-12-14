@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Installs osTicket in the smoke test container, the way its web installer
  * does (setup/install.php calls the same Installer::install()).

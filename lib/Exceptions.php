@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Loads the API exception classes (ApiEndpoints\Exceptions)
  */

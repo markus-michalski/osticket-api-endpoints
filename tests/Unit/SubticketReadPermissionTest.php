@@ -80,7 +80,7 @@ class SubticketReadPermissionTest extends TestCase
         $controller = new class extends SubticketApiController {
             public int $keyLookups = 0;
 
-            function requireApiKey()
+            public function requireApiKey()
             {
                 $this->keyLookups++;
                 return parent::requireApiKey();

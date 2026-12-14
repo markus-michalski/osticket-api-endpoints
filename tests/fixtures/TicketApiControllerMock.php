@@ -1,9 +1,29 @@
 <?php
+
 /**
  * Mock for TicketApiController
  */
-class TicketApiController {
+class TicketApiController
+{
     protected $lastError = null;
+
+    /** Like core's ApiController: where the request comes from, 'http' or 'cli' */
+    private $sapi;
+
+    /**
+     * Like core's ApiController::__construct(): without an interface it
+     * asks osTicket::is_cli(), which is false for a web request
+     */
+    public function __construct($sapi = null)
+    {
+        $this->sapi = $sapi ?: 'http';
+    }
+
+    /** Core's ApiController::isCli(), unchanged */
+    public function isCli()
+    {
+        return (strcasecmp($this->sapi, 'cli') === 0);
+    }
 
     /**
      * Simulated parsed request body: the whole payload getRequest() returns.
@@ -75,7 +95,8 @@ class TicketApiController {
      */
     public static ?array $createFailure = null;
 
-    public static function resetCalls(): void {
+    public static function resetCalls(): void
+    {
         self::$getRequestCalls = [];
         self::$validateCalls = [];
         self::$createCalls = [];
@@ -88,7 +109,8 @@ class TicketApiController {
      * Like core: a missing key is reported through exerr(401), which does
      * not return
      */
-    public function requireApiKey() {
+    public function requireApiKey()
+    {
         if (isset(API::$mockData['test-key'])) {
             return API::$mockData['test-key'];
         }
@@ -99,7 +121,8 @@ class TicketApiController {
      * Core's exerr() logs, answers in plain text and exits; the mock throws
      * where core would exit.
      */
-    public function exerr($code, $message) {
+    public function exerr($code, $message)
+    {
         $this->lastError = ['code' => $code, 'message' => $message];
         throw new Exception($message, $code);
     }
@@ -108,14 +131,16 @@ class TicketApiController {
      * Core logs the error to the osTicket system log, then (unless
      * $logOnly) answers and exits
      */
-    final public function onError($code, $error, $title = null, $logOnly = false) {
+    final public function onError($code, $error, $title = null, $logOnly = false)
+    {
         self::$onErrorCalls[] = [$code, $error, $title, $logOnly];
         if (!$logOnly) {
             throw new Exception((string)$error, $code);
         }
     }
 
-    public function getRequest($format, $validate = true) {
+    public function getRequest($format, $validate = true)
+    {
         // Mirror osTicket: when a request body was parsed, return it. Tests
         // that do not simulate a body fall back to $_POST.
         self::$getRequestCalls[] = ['format' => $format, 'validate' => $validate];
@@ -125,7 +150,8 @@ class TicketApiController {
         return $_POST;
     }
 
-    public function response($code, $content = false, $contentType = 'text/plain', $charset = 'UTF-8') {
+    public function response($code, $content = false, $contentType = 'text/plain', $charset = 'UTF-8')
+    {
         // Capture instead of emitting-and-exiting like the real controller.
         self::$lastResponse = [
             'code' => $code,
@@ -135,12 +161,14 @@ class TicketApiController {
         ];
     }
 
-    public function validate(&$data, $format, $strict = true) {
+    public function validate(&$data, $format, $strict = true)
+    {
         self::$validateCalls[] = ['data' => $data, 'format' => $format, 'strict' => $strict];
         return true;
     }
 
-    public function create($format) {
+    public function create($format)
+    {
         self::$createCalls[] = $format;
 
         // Core reads a mail through a try block that turns every error of
@@ -162,11 +190,13 @@ class TicketApiController {
         return $ticket;
     }
 
-    protected function logError($subj, $msg, $fatal = false) {
+    protected function logError($subj, $msg, $fatal = false)
+    {
         self::$logErrorCalls[] = [$subj, $msg, $fatal];
     }
 
-    public function createTicket($data, $source = 'API') {
+    public function createTicket($data, $source = 'API')
+    {
         if (self::$createFailure !== null) {
             return $this->exerr(...self::$createFailure);
         }
@@ -207,7 +237,8 @@ class TicketApiController {
         return $ticket;
     }
 
-    public function getLastError() {
+    public function getLastError()
+    {
         return $this->lastError;
     }
 }

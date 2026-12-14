@@ -87,7 +87,7 @@ class ApiEndpointHandlersTest extends TestCase
 
     private function ticketFailingWith(Throwable $failure): Ticket
     {
-        return new class(['id' => 10, 'number' => '100010'], $failure) extends Ticket {
+        return new class (['id' => 10, 'number' => '100010'], $failure) extends Ticket {
             public function __construct(array $data, private Throwable $failure)
             {
                 parent::__construct($data);

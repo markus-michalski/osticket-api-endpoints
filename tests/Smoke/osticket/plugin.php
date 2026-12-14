@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Manages the plugin in the smoke test's osTicket through osTicket's own
  * plugin classes, the way the admin panel does.
@@ -13,6 +14,7 @@
  *   installed-version        print the version the plugin stored
  *   set-installed-version V  store V as installed version, so the next
  *                            request runs the upgrade
+ *   set-config KEY VALUE     store VALUE as setting KEY of the plugin
  */
 
 declare(strict_types=1);
@@ -150,6 +152,14 @@ switch ($action) {
         $version = $argv[2] ?? fail('Version missing');
         foreach (instances() as $instance) {
             $instance->getConfig()->set('installed_version', $version);
+        }
+        break;
+
+    case 'set-config':
+        $key = $argv[2] ?? fail('Setting missing');
+        $value = $argv[3] ?? fail('Value missing');
+        foreach (instances() as $instance) {
+            $instance->getConfig()->set($key, $value);
         }
         break;
 

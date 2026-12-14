@@ -74,6 +74,8 @@ class ApiAuthorizationStatusTest extends TestCase
     {
         API::$mockData = [];
         Http::reset();
+        // A create failure left behind would refuse every later create
+        TicketApiController::resetCalls();
         $_POST = [];
         $_GET = [];
         unset($_SERVER['CONTENT_TYPE']);

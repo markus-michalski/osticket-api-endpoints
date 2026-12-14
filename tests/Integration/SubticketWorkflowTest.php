@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Integration Tests: Subticket Workflow Testing
  *
@@ -11,13 +12,15 @@
  * - Uses REAL mock objects (not HTTP calls)
  * - Shared state across method calls within test
  * - Validates actual plugin method invocations
- *
- * @group integration
  */
 
 use ApiEndpoints\Controllers\SubticketApiController;
-class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 
+#[Group('integration')]
+class SubticketWorkflowTest extends PHPUnit\Framework\TestCase
+{
     /**
      * @var SubticketApiController
      */
@@ -36,7 +39,8 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
     /**
      * Set up test environment
      */
-    protected function setUp(): void {
+    protected function setUp(): void
+    {
         parent::setUp();
 
         // Reset test data factory counters
@@ -53,7 +57,6 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
 
         // Create active plugin
         $this->plugin = SubticketTestDataFactory::createActivePlugin();
-        PluginManager::getInstance()->registerPlugin('subticket', $this->plugin);
 
         // Create controller instance
         $this->controller = new SubticketApiController();
@@ -63,7 +66,8 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
     /**
      * Clean up after each test
      */
-    protected function tearDown(): void {
+    protected function tearDown(): void
+    {
         parent::tearDown();
 
         // Reset ALL mock data
@@ -71,9 +75,6 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
         TicketStatus::$mockData = [];
-
-        // Reset plugin registry
-        PluginManager::getInstance()->registerPlugin('subticket', null);
     }
 
     /**
@@ -86,10 +87,10 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
      * 4. Verify getList() returns both children
      * 5. Unlink one child
      * 6. Verify getList() returns only remaining child
-     *
-     * @test
      */
-    public function testCompleteWorkflowCreateLinkUnlink(): void {
+    #[Test]
+    public function testCompleteWorkflowCreateLinkUnlink(): void
+    {
         // 1. Create tickets
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
         $child1 = SubticketTestDataFactory::createTicket(['subject' => 'Child 1']);
@@ -146,10 +147,10 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
      * 2. Call getParent(child) → Should return parent
      * 3. Call getList(parent) → Should include child
      * 4. Verify both endpoints return consistent data
-     *
-     * @test
      */
-    public function testCrossEndpointConsistencyAfterLinking(): void {
+    #[Test]
+    public function testCrossEndpointConsistencyAfterLinking(): void
+    {
         // 1. Create and link tickets
         $data = SubticketTestDataFactory::createLinkedPair($this->plugin);
         $parent = $data['parent'];
@@ -195,10 +196,10 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
      * 2. Unlink middle child (child 2)
      * 3. Verify getList() returns only children 1 and 3
      * 4. Verify child 2 has no parent
-     *
-     * @test
      */
-    public function testMultipleChildrenPartialUnlink(): void {
+    #[Test]
+    public function testMultipleChildrenPartialUnlink(): void
+    {
         // 1. Create parent with 3 children
         $data = SubticketTestDataFactory::createParentWithChildren(3, $this->plugin);
         $parent = $data['parent'];
@@ -243,10 +244,10 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
      * 2. Get parent data via getParent()
      * 3. Get parent data via getList() (same parent should appear in child's parent field)
      * 4. Verify formatTicketData() returns identical structure
-     *
-     * @test
      */
-    public function testDataFormatConsistencyAcrossEndpoints(): void {
+    #[Test]
+    public function testDataFormatConsistencyAcrossEndpoints(): void
+    {
         // 1. Create linked pair
         $data = SubticketTestDataFactory::createLinkedPair($this->plugin);
         $parent = $data['parent'];
@@ -291,10 +292,10 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
      * 2. Unlink child
      * 3. Link same child to parent2
      * 4. Verify new relationship is correct
-     *
-     * @test
      */
-    public function testRelinkChildToDifferentParent(): void {
+    #[Test]
+    public function testRelinkChildToDifferentParent(): void
+    {
         // 1. Create tickets
         $parent1 = SubticketTestDataFactory::createTicket(['subject' => 'Parent 1']);
         $parent2 = SubticketTestDataFactory::createTicket(['subject' => 'Parent 2']);
@@ -338,10 +339,10 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
      * 1. Create parent with 10 children
      * 2. Verify getList() returns all 10
      * 3. Verify each child's getParent() returns correct parent
-     *
-     * @test
      */
-    public function testLargeNumberOfChildren(): void {
+    #[Test]
+    public function testLargeNumberOfChildren(): void
+    {
         // 1. Create parent with 10 children
         $data = SubticketTestDataFactory::createParentWithChildren(10, $this->plugin);
         $parent = $data['parent'];
@@ -381,10 +382,10 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
      * 2. Unlink
      * 3. Verify getParent() returns null
      * 4. Verify child not in parent's list
-     *
-     * @test
      */
-    public function testCompleteCleanupAfterUnlink(): void {
+    #[Test]
+    public function testCompleteCleanupAfterUnlink(): void
+    {
         // 1. Create and link tickets
         $data = SubticketTestDataFactory::createLinkedPair($this->plugin);
         $parent = $data['parent'];
@@ -416,10 +417,10 @@ class SubticketWorkflowTest extends PHPUnit\Framework\TestCase {
      * 1. Create parent with 3 children
      * 2. Unlink all 3 sequentially
      * 3. Verify getList() returns empty array
-     *
-     * @test
      */
-    public function testUnlinkAllChildrenSequentially(): void {
+    #[Test]
+    public function testUnlinkAllChildrenSequentially(): void
+    {
         // 1. Create parent with 3 children
         $data = SubticketTestDataFactory::createParentWithChildren(3, $this->plugin);
         $parent = $data['parent'];

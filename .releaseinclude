@@ -1,5 +1,8 @@
 # API Endpoints Plugin - Release Include File
-# Files to include in release builds
+# Files to include in release builds; a directory is shipped with everything
+# in it. tests/Release/check-zip.sh (step "Verify Release ZIP Contents" of
+# the CI job package-validation) compares the ZIP with the plugin's runtime
+# files.
 
 # Core plugin files
 plugin.php
@@ -9,10 +12,8 @@ config.php
 # Entry points of endpoint scripts left in /api/ by version 1.0.0
 # (the controllers themselves are in lib/Controllers/)
 controllers/
-controllers/ExtendedTicketApiController.php
-controllers/SubticketApiController.php
 
-# Libraries
+# Libraries (controllers, services, enums, exceptions, HTTP handling)
 lib/
 
 # Documentation

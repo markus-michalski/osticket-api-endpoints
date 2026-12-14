@@ -1,8 +1,11 @@
 openapi: 3.1.0
 info:
   title: osTicket API Endpoints
-  version: 2.3.2
+  version: 2.5.0
   description: |
+    This reference describes the current development state; the version is
+    the last release and is not raised before the next one.
+
     Extended REST API for osTicket, provided by the **API Endpoints Plugin**.
 
     Extends the built-in osTicket API with:
@@ -418,8 +421,7 @@ paths:
         1. Parent and child are not the same ticket
         2. Parent ticket exists
         3. Child ticket exists
-        4. API key has department access to both tickets
-        5. Child does not already have a parent
+        4. Child does not already have a parent
 
         Uses HTTP 422 (not 409) for duplicate relationships because osTicket's
         `Http::response()` does not support 409.
@@ -992,7 +994,9 @@ components:
             - string
             - 'null'
         topicId:
-          type: integer
+          type:
+            - integer
+            - 'null'
         topic:
           type:
             - string
@@ -1001,20 +1005,74 @@ components:
           type: integer
         user:
           type: object
+          description: |
+            The ticket's owner. `name` and `email` are osTicket's own objects,
+            serialized as they are; use `name.name` and `email.email` for the plain values.
           properties:
             name:
-              type: string
+              type: object
+              properties:
+                format:
+                  type: string
+                  examples:
+                    - original
+                parts:
+                  type: object
+                  description: The name split into its parts
+                  properties:
+                    salutation:
+                      type: string
+                    first:
+                      type: string
+                    middle:
+                      type: string
+                    last:
+                      type: string
+                    suffix:
+                      type: string
+                name:
+                  type: string
+                  description: The full name
             email:
-              type: string
-              format: email
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                address:
+                  type: string
+                  description: Name and address as in a mail header
+                  examples:
+                    - '"Jane Doe" <jane@example.com>'
         staffId:
           type:
             - integer
             - 'null'
         staff:
           type:
-            - string
+            - object
             - 'null'
+          description: |
+            The assigned agent. osTicket's own name object, serialized as it is;
+            use `staff.name` for the plain full name.
+          properties:
+            format:
+              type: string
+            parts:
+              type: object
+              properties:
+                salutation:
+                  type: string
+                first:
+                  type: string
+                middle:
+                  type: string
+                last:
+                  type: string
+                suffix:
+                  type: string
+            name:
+              type: string
         teamId:
           type:
             - integer
@@ -1050,9 +1108,13 @@ components:
             - 'null'
           description: Close date (null if not closed)
         isOverdue:
-          type: boolean
+          type: integer
+          enum: [0, 1]
+          description: 1 when the ticket is overdue, otherwise 0
         isAnswered:
-          type: boolean
+          type: integer
+          enum: [0, 1]
+          description: 1 when the ticket has been answered, otherwise 0
         source:
           type: string
         ip:
@@ -1077,25 +1139,66 @@ components:
         type:
           type: string
           enum:
-            - message
-            - response
-            - note
+            - M
+            - R
+            - N
           description: |
-            `message` = user message,
-            `response` = staff response,
-            `note` = internal note (staff only)
+            `M` = user message,
+            `R` = staff response,
+            `N` = internal note (staff only)
         poster:
           type: string
         timestamp:
           type: string
         body:
-          type: string
+          type: object
+          description: |
+            The entry's text as osTicket's body object. `body` is the text itself,
+            `type` its format (`text`, `html` or `markdown`).
+          properties:
+            body:
+              type: string
+            type:
+              type: string
+              examples:
+                - text
+            stripped_images:
+              type: array
+              items: {}
+            embedded_images:
+              type: array
+              items: {}
+            options:
+              type: object
+              additionalProperties: true
         staffId:
           type: integer
           description: Present on staff responses and notes
         staff:
-          type: string
-          description: Staff name (present on staff responses and notes)
+          type:
+            - object
+            - 'null'
+          description: |
+            The agent who wrote the entry. osTicket's own name object, serialized as it is;
+            use `staff.name` for the plain full name.
+          properties:
+            format:
+              type: string
+            parts:
+              type: object
+              properties:
+                salutation:
+                  type: string
+                first:
+                  type: string
+                middle:
+                  type: string
+                last:
+                  type: string
+                suffix:
+                  type: string
+            name:
+              type: string
         userId:
           type: integer
           description: Present on user messages
@@ -1156,8 +1259,29 @@ components:
             - 'null'
         staff:
           type:
-            - string
+            - object
             - 'null'
+          description: |
+            The assigned agent. osTicket's own name object, serialized as it is;
+            use `staff.name` for the plain full name.
+          properties:
+            format:
+              type: string
+            parts:
+              type: object
+              properties:
+                salutation:
+                  type: string
+                first:
+                  type: string
+                middle:
+                  type: string
+                last:
+                  type: string
+                suffix:
+                  type: string
+            name:
+              type: string
         teamId:
           type:
             - integer
@@ -1175,9 +1299,11 @@ components:
             - string
             - 'null'
         isOverdue:
-          type: boolean
+          type: integer
+          enum: [0, 1]
         isAnswered:
-          type: boolean
+          type: integer
+          enum: [0, 1]
 
     # =========================================================================
     # Statistics

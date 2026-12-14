@@ -54,7 +54,7 @@ class PluginHandlerErrorResponseTest extends TestCase
 
     private function departmentFailingWith(Throwable $failure): Dept
     {
-        return new class(['id' => 5, 'name' => 'Broken'], $failure) extends Dept {
+        return new class (['id' => 5, 'name' => 'Broken'], $failure) extends Dept {
             public function __construct(array $data, private Throwable $failure)
             {
                 parent::__construct($data);

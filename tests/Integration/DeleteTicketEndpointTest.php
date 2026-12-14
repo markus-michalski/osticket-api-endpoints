@@ -28,9 +28,10 @@ require_once __DIR__ . '/../../lib/Controllers/ExtendedTicketApiController.php';
  * - 404 Not Found if ticket doesn't exist
  * - 403 Forbidden if API key lacks can_delete_tickets permission
  */
-class DeleteTicketEndpointTest extends TestCase {
-
-    protected function setUp(): void {
+class DeleteTicketEndpointTest extends TestCase
+{
+    protected function setUp(): void
+    {
         // Reset all mock data before each test
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
@@ -44,7 +45,8 @@ class DeleteTicketEndpointTest extends TestCase {
      *
      * Verifies that a ticket can be deleted and is removed from storage
      */
-    public function testDeleteTicketSuccessfully(): void {
+    public function testDeleteTicketSuccessfully(): void
+    {
         // Setup: Create ticket
         $ticket = new Ticket([
             'id' => 123,
@@ -79,7 +81,8 @@ class DeleteTicketEndpointTest extends TestCase {
      *
      * Verifies that all thread entries are deleted when ticket is deleted
      */
-    public function testDeleteTicketWithThreadEntries(): void {
+    public function testDeleteTicketWithThreadEntries(): void
+    {
         // Setup: Create ticket with thread entries
         $threadEntry1 = new ThreadEntry([
             'id' => 1,
@@ -141,7 +144,8 @@ class DeleteTicketEndpointTest extends TestCase {
      * Verifies that when a parent ticket is deleted, all child tickets
      * have their ticket_pid set to NULL (no orphan references)
      */
-    public function testDeleteParentTicketRemovesTicketPidFromChildren(): void {
+    public function testDeleteParentTicketRemovesTicketPidFromChildren(): void
+    {
         // Setup: Create parent ticket
         $parentTicket = new Ticket([
             'id' => 500,
@@ -202,7 +206,8 @@ class DeleteTicketEndpointTest extends TestCase {
      *
      * Verifies proper error handling when ticket doesn't exist
      */
-    public function testDeleteNonExistentTicketReturns404(): void {
+    public function testDeleteNonExistentTicketReturns404(): void
+    {
         $apiKey = new API([
             'key' => 'test-api-key',
             'can_delete_tickets' => true
@@ -225,7 +230,8 @@ class DeleteTicketEndpointTest extends TestCase {
      * Verifies that only API keys with can_delete_tickets permission
      * can delete tickets
      */
-    public function testReturns403WhenApiKeyLacksDeletePermission(): void {
+    public function testReturns403WhenApiKeyLacksDeletePermission(): void
+    {
         // Setup: Create ticket
         $ticket = new Ticket([
             'id' => 123,
@@ -261,7 +267,8 @@ class DeleteTicketEndpointTest extends TestCase {
      *
      * Verifies that custom field data is deleted along with the ticket
      */
-    public function testDeleteTicketWithCustomData(): void {
+    public function testDeleteTicketWithCustomData(): void
+    {
         // Setup: Create ticket with custom data
         $customData = [
             'custom_field_1' => 'Custom Value 1',
@@ -303,7 +310,8 @@ class DeleteTicketEndpointTest extends TestCase {
      * internal ID happens to equal 111. Lookup is by number only; an unknown
      * number is a 404 and nothing is deleted.
      */
-    public function testUnknownNumberDoesNotFallBackToInternalId(): void {
+    public function testUnknownNumberDoesNotFallBackToInternalId(): void
+    {
         // Setup: a ticket whose INTERNAL ID is 111, reachable only by its number
         $ticket = new Ticket([
             'id' => 111,
@@ -341,7 +349,8 @@ class DeleteTicketEndpointTest extends TestCase {
      * Verifies that attempting to delete an already deleted ticket
      * returns proper error (404) instead of crashing
      */
-    public function testDeletionIsIdempotent(): void {
+    public function testDeletionIsIdempotent(): void
+    {
         // Setup: Create ticket
         $ticket = new Ticket([
             'id' => 222,
@@ -377,7 +386,8 @@ class DeleteTicketEndpointTest extends TestCase {
      *
      * Verifies that child tickets (with ticket_pid set) can be deleted normally
      */
-    public function testDeleteChildTicketSucceeds(): void {
+    public function testDeleteChildTicketSucceeds(): void
+    {
         // Setup: Create parent
         $parentTicket = new Ticket([
             'id' => 300,
@@ -426,7 +436,8 @@ class DeleteTicketEndpointTest extends TestCase {
      * Verifies that DELETE requires explicit can_delete_tickets permission
      * (stricter than UPDATE which accepts can_create_tickets as fallback)
      */
-    public function testDeleteRequiresExplicitDeletePermission(): void {
+    public function testDeleteRequiresExplicitDeletePermission(): void
+    {
         // Setup: Create ticket
         $ticket = new Ticket([
             'id' => 333,

@@ -24,7 +24,6 @@ class MarkdownRequirementOnCreateTest extends TestCase
         require_once __DIR__ . '/../../class.ApiEndpointsPlugin.php';
 
         API::$mockData['test-key'] = new API(['key' => 'test-key', 'permissions' => ['can_create_tickets' => true]]);
-        PluginManager::getInstance()->registerPlugin('markdown-support', null);
         ApiEndpointsPlugin::$cached_config = [
             'enabled' => true,
             'require_markdown_plugin' => $requireMarkdownPlugin,

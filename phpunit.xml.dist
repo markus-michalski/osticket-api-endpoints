@@ -5,6 +5,11 @@
          colors="true"
          displayDetailsOnTestsThatTriggerDeprecations="true"
          displayDetailsOnTestsThatTriggerWarnings="true"
+         displayDetailsOnPhpunitDeprecations="true"
+         displayDetailsOnSkippedTests="true"
+         failOnDeprecation="true"
+         failOnPhpunitDeprecation="true"
+         failOnSkipped="true"
          failOnRisky="true"
          failOnWarning="true"
          cacheDirectory=".phpunit.cache">

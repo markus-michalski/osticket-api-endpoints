@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Handlers of the plugin's api dispatcher routes
  *

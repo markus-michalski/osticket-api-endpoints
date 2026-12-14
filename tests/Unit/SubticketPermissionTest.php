@@ -12,23 +12,22 @@ use PHPUnit\Framework\TestCase;
  * EXPECTATION: ALL TESTS MUST FAIL (RED PHASE)
  * Implementation kommt in GREEN Phase
  */
-class SubticketPermissionTest extends TestCase {
-
+class SubticketPermissionTest extends TestCase
+{
     protected $controller;
 
-    protected function setUp(): void {
+    protected function setUp(): void
+    {
         parent::setUp();
 
         // Reset mock data
         API::$mockData = [];
         Ticket::$mockData = [];
         Ticket::$mockDataByNumber = [];
-
-        // Reset PluginManager
-        $pluginManager = PluginManager::getInstance();
     }
 
-    protected function tearDown(): void {
+    protected function tearDown(): void
+    {
         parent::tearDown();
 
         // Clean up
@@ -43,7 +42,8 @@ class SubticketPermissionTest extends TestCase {
      * Expected: Method hasSubticketPermission() returns true
      * Implementation: SubticketApiController->hasSubticketPermission()
      */
-    public function testRequiresSubticketPermission(): void {
+    public function testRequiresSubticketPermission(): void
+    {
         // Arrange: Create API key WITH subticket permission
         $apiKey = new API([
             'key' => 'test-key-with-permission',
@@ -61,8 +61,10 @@ class SubticketPermissionTest extends TestCase {
         $hasPermission = $controller->hasSubticketPermission();
 
         // Assert: Permission should be granted
-        $this->assertTrue($hasPermission,
-            'API key with can_manage_subtickets should have permission');
+        $this->assertTrue(
+            $hasPermission,
+            'API key with can_manage_subtickets should have permission'
+        );
     }
 
     /**
@@ -71,7 +73,8 @@ class SubticketPermissionTest extends TestCase {
      * Expected: Method requireSubticketPermission() throws Exception with code 403
      * Implementation: SubticketApiController->requireSubticketPermission()
      */
-    public function testThrowsExceptionWhenPermissionMissing(): void {
+    public function testThrowsExceptionWhenPermissionMissing(): void
+    {
         // Arrange: Create API key WITHOUT subticket permission
         $apiKey = new API([
             'key' => 'test-key-no-permission',
@@ -100,7 +103,8 @@ class SubticketPermissionTest extends TestCase {
      * Expected: API mock should have can_manage_subtickets in ht array
      * Implementation: API class mock in tests/bootstrap.php
      */
-    public function testApiKeyMockHasSubticketPermissionProperty(): void {
+    public function testApiKeyMockHasSubticketPermissionProperty(): void
+    {
         // Arrange: Create API key with subticket permission
         $apiKey = new API([
             'key' => 'test-key',
@@ -110,11 +114,16 @@ class SubticketPermissionTest extends TestCase {
         ]);
 
         // Assert: ht array should contain can_manage_subtickets
-        $this->assertArrayHasKey('can_manage_subtickets', $apiKey->ht,
-            'API mock should have can_manage_subtickets in ht array');
+        $this->assertArrayHasKey(
+            'can_manage_subtickets',
+            $apiKey->ht,
+            'API mock should have can_manage_subtickets in ht array'
+        );
 
-        $this->assertTrue($apiKey->ht['can_manage_subtickets'],
-            'can_manage_subtickets should be true when set in permissions');
+        $this->assertTrue(
+            $apiKey->ht['can_manage_subtickets'],
+            'can_manage_subtickets should be true when set in permissions'
+        );
     }
 
     /**
@@ -122,7 +131,8 @@ class SubticketPermissionTest extends TestCase {
      *
      * @return object SubticketApiController instance
      */
-    private function createSubticketController() {
+    private function createSubticketController()
+    {
         // This will fail in RED phase because file doesn't exist yet
         require_once __DIR__ . '/../../lib/Controllers/SubticketApiController.php';
         return new SubticketApiController();

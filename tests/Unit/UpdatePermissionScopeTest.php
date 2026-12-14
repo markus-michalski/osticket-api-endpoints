@@ -30,6 +30,7 @@ class UpdatePermissionScopeTest extends TestCase
         Staff::$mockData = [];
         Dept::$mockData = [];
         Http::reset();
+        TicketApiController::resetCalls();
         $_POST = [];
         $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
 

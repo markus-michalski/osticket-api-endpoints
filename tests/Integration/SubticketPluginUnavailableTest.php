@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Integration Tests: Plugin Unavailability Scenarios
  *
@@ -8,13 +9,15 @@
  * - Installed but returns null
  *
  * Expected: ALL endpoints return 500 with the plugin's message
- *
- * @group integration
  */
 
 use ApiEndpoints\Controllers\SubticketApiController;
-class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 
+#[Group('integration')]
+class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase
+{
     /**
      * @var SubticketApiController
      */
@@ -28,7 +31,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
     /**
      * Set up test environment with NO plugin available
      */
-    protected function setUp(): void {
+    protected function setUp(): void
+    {
         parent::setUp();
 
         // Reset test data
@@ -52,7 +56,8 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
     /**
      * Clean up after each test
      */
-    protected function tearDown(): void {
+    protected function tearDown(): void
+    {
         parent::tearDown();
 
         // Reset ALL mock data
@@ -76,10 +81,10 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * Expected:
      * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
-     *
-     * @test
      */
-    public function testGetParentWithoutPlugin(): void {
+    #[Test]
+    public function testGetParentWithoutPlugin(): void
+    {
         // Create child ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
 
@@ -103,10 +108,10 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * Expected:
      * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
-     *
-     * @test
      */
-    public function testGetListWithoutPlugin(): void {
+    #[Test]
+    public function testGetListWithoutPlugin(): void
+    {
         // Create parent ticket
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
 
@@ -130,10 +135,10 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * Expected:
      * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
-     *
-     * @test
      */
-    public function testCreateLinkWithoutPlugin(): void {
+    #[Test]
+    public function testCreateLinkWithoutPlugin(): void
+    {
         // Create tickets
         $parent = SubticketTestDataFactory::createTicket(['subject' => 'Parent Ticket']);
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
@@ -158,10 +163,10 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      * Expected:
      * - UnavailableException (500)
      * - Message: "Subticket plugin not available"
-     *
-     * @test
      */
-    public function testUnlinkChildWithoutPlugin(): void {
+    #[Test]
+    public function testUnlinkChildWithoutPlugin(): void
+    {
         // Create child ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);
 
@@ -183,13 +188,13 @@ class SubticketPluginUnavailableTest extends PHPUnit\Framework\TestCase {
      *
      * Expected:
      * - Same 500 error as with null plugin
-     *
-     * @test
      */
-    public function testInactivePluginTreatedAsUnavailable(): void {
-        // Register inactive plugin
-        $inactivePlugin = SubticketTestDataFactory::createInactivePlugin();
-        PluginManager::getInstance()->registerPlugin('subticket', $inactivePlugin);
+    #[Test]
+    public function testInactivePluginTreatedAsUnavailable(): void
+    {
+        // An inactive plugin is not in PluginManager::allActive(): the stand-in
+        // reports SubticketPlugin only while $mockEnabled is true
+        SubticketPlugin::$mockEnabled = false;
 
         // Create ticket
         $child = SubticketTestDataFactory::createTicket(['subject' => 'Child Ticket']);

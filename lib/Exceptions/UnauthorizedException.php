@@ -1,4 +1,5 @@
 <?php
+
 /**
  * The API key is missing, unknown, inactive or not valid for the client's
  * IP address (401)

@@ -20,17 +20,17 @@ require_once __DIR__ . '/lib/Enums/Permission.php';
  * Configuration options for the API Endpoints plugin, allowing admins
  * to enable/disable individual API endpoints and control plugin behavior.
  */
-class ApiEndpointsConfig extends PluginConfig {
-
+class ApiEndpointsConfig extends PluginConfig
+{
     /**
      * Hidden field rendered with the permission table. Its presence tells
      * pre_save() that the table was submitted, so cleared checkboxes (which
      * browsers do not send) are saved as revoked.
      */
-    const PERMISSIONS_FORM_MARKER = 'api_key_permissions_form';
+    public const PERMISSIONS_FORM_MARKER = 'api_key_permissions_form';
 
     /** Hidden field listing the IDs of the API keys shown in the permission table */
-    const PERMISSIONS_SHOWN_KEYS = 'api_key_permissions_shown';
+    public const PERMISSIONS_SHOWN_KEYS = 'api_key_permissions_shown';
 
 
     /**
@@ -39,11 +39,16 @@ class ApiEndpointsConfig extends PluginConfig {
      * @param string $plugin Plugin identifier
      * @return array Translation functions
      */
-    static function translate($plugin = 'api-endpoints') {
+    public static function translate($plugin = 'api-endpoints')
+    {
         if (!method_exists('Plugin', 'translate')) {
             return array(
-                function($x) { return $x; },
-                function($x, $y, $n) { return $n != 1 ? $y : $x; },
+                function ($x) {
+                    return $x;
+                },
+                function ($x, $y, $n) {
+                    return $n != 1 ? $y : $x;
+                },
             );
         }
         return Plugin::translate($plugin);
@@ -54,7 +59,8 @@ class ApiEndpointsConfig extends PluginConfig {
      *
      * @return array Configuration fields
      */
-    function getOptions() {
+    public function getOptions()
+    {
         list($__, $_N) = self::translate();
 
         return array(
@@ -90,7 +96,8 @@ class ApiEndpointsConfig extends PluginConfig {
             )),
 
             'api_key_permissions_table' => new class extends FreeTextField {
-                function __construct() {
+                public function __construct()
+                {
                     parent::__construct(array(
                         'id' => 'api_key_permissions_table',
                         'label' => '',
@@ -101,7 +108,8 @@ class ApiEndpointsConfig extends PluginConfig {
                     ));
                 }
 
-                function getConfiguration() {
+                public function getConfiguration()
+                {
                     // Generate table HTML dynamically on each render (not cached)
                     $config = parent::getConfiguration();
                     $config['content'] = ApiEndpointsConfig::renderApiKeyPermissionsTable();
@@ -147,7 +155,8 @@ class ApiEndpointsConfig extends PluginConfig {
      *
      * @return list<Permission> In table order
      */
-    private static function availablePermissions(): array {
+    private static function availablePermissions(): array
+    {
         return array_values(array_filter(
             Permission::cases(),
             fn(Permission $permission) => $permission->isCoreColumn()
@@ -161,7 +170,8 @@ class ApiEndpointsConfig extends PluginConfig {
      * @param string $columnName Column name to check
      * @return bool True if column exists
      */
-    private static function columnExists($columnName) {
+    private static function columnExists($columnName)
+    {
         // Validate column name against whitelist
         if (!in_array($columnName, Permission::columnNames(), true)) {
             return false;
@@ -183,7 +193,8 @@ class ApiEndpointsConfig extends PluginConfig {
      * @param Permission $permission
      * @return string
      */
-    private static function checkboxName(Permission $permission) {
+    private static function checkboxName(Permission $permission)
+    {
         return 'api_key_' . $permission->formKey() . '_permissions';
     }
 
@@ -194,7 +205,8 @@ class ApiEndpointsConfig extends PluginConfig {
      * @param array $errors Errors array (by reference)
      * @return bool True if valid
      */
-    function pre_save(&$config = [], &$errors = []) {
+    public function pre_save(&$config = [], &$errors = [])
+    {
         // Handle API Key permissions from $_POST (not in $config because FreeTextField doesn't register fields)
         if (isset($_POST[self::PERMISSIONS_FORM_MARKER])) {
             $permissions = self::availablePermissions();
@@ -246,7 +258,8 @@ class ApiEndpointsConfig extends PluginConfig {
      *
      * @return string HTML table with API key permissions
      */
-    static function renderApiKeyPermissionsTable() {
+    public static function renderApiKeyPermissionsTable()
+    {
         // Only permissions whose column exists (whitelisted by the enum)
         $permissions = self::availablePermissions();
 

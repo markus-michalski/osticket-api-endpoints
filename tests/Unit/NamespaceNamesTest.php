@@ -72,7 +72,8 @@ class NamespaceNamesTest extends TestCase
                 public function enterNode(Node $node)
                 {
                     // The name of a function call or constant is no class name
-                    if (($node instanceof Node\Expr\FuncCall || $node instanceof Node\Expr\ConstFetch)
+                    if (
+                        ($node instanceof Node\Expr\FuncCall || $node instanceof Node\Expr\ConstFetch)
                         && $node->name instanceof Node\Name
                     ) {
                         $node->name->setAttribute('notAClass', true);

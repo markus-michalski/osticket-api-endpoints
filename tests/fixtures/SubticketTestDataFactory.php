@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Test Data Factory for Integration Tests
  *
@@ -13,8 +14,8 @@
  *   $ticket = SubticketTestDataFactory::createTicket(['subject' => 'Test']);
  *   $plugin = SubticketTestDataFactory::createActivePlugin();
  */
-class SubticketTestDataFactory {
-
+class SubticketTestDataFactory
+{
     /**
      * Counter for unique ticket IDs
      * @var int
@@ -30,7 +31,8 @@ class SubticketTestDataFactory {
     /**
      * Reset all counters (useful for test isolation)
      */
-    public static function reset(): void {
+    public static function reset(): void
+    {
         self::$ticketCounter = 1000;
         self::$apiKeyCounter = 1;
     }
@@ -40,7 +42,8 @@ class SubticketTestDataFactory {
      *
      * @return API API key with can_manage_subtickets and can_read_tickets enabled
      */
-    public static function createApiKeyWithPermission(): API {
+    public static function createApiKeyWithPermission(): API
+    {
         self::$apiKeyCounter++;
 
         $key = new API([
@@ -63,7 +66,8 @@ class SubticketTestDataFactory {
      *
      * @return API API key with can_manage_subtickets disabled
      */
-    public static function createApiKeyWithoutPermission(): API {
+    public static function createApiKeyWithoutPermission(): API
+    {
         self::$apiKeyCounter++;
 
         $key = new API([
@@ -87,7 +91,8 @@ class SubticketTestDataFactory {
      *
      * @return object Active plugin instance with relationship tracking
      */
-    public static function createActivePlugin(): object {
+    public static function createActivePlugin(): object
+    {
         return new class {
             /**
              * Relationship storage: childId => parentId
@@ -99,7 +104,8 @@ class SubticketTestDataFactory {
              * Check if plugin is active
              * @return bool Always true for active plugin
              */
-            public function isActive(): bool {
+            public function isActive(): bool
+            {
                 return true;
             }
 
@@ -109,7 +115,8 @@ class SubticketTestDataFactory {
              * @param Ticket $child Child ticket
              * @return Ticket|null Parent ticket or null if no parent
              */
-            public function getParent(Ticket $child): ?Ticket {
+            public function getParent(Ticket $child): ?Ticket
+            {
                 $parentId = $this->relationships[$child->getId()] ?? null;
                 return $parentId ? Ticket::lookup($parentId) : null;
             }
@@ -120,7 +127,8 @@ class SubticketTestDataFactory {
              * @param Ticket $parent Parent ticket
              * @return array Array of child ticket IDs
              */
-            public function getChildren(Ticket $parent): array {
+            public function getChildren(Ticket $parent): array
+            {
                 $childIds = [];
                 foreach ($this->relationships as $childId => $parentId) {
                     if ($parentId === $parent->getId()) {
@@ -136,7 +144,8 @@ class SubticketTestDataFactory {
              * @param Ticket $parent Parent ticket
              * @param Ticket $child Child ticket
              */
-            public function createLink(Ticket $parent, Ticket $child): void {
+            public function createLink(Ticket $parent, Ticket $child): void
+            {
                 $this->relationships[$child->getId()] = $parent->getId();
                 // Also set PID in child ticket for getChildren() to work
                 $child->setPid($parent->getId());
@@ -148,7 +157,8 @@ class SubticketTestDataFactory {
              * @param Ticket $child Child ticket
              * @return bool True if child has parent
              */
-            public function hasParent(Ticket $child): bool {
+            public function hasParent(Ticket $child): bool
+            {
                 return isset($this->relationships[$child->getId()]);
             }
 
@@ -157,7 +167,8 @@ class SubticketTestDataFactory {
              *
              * @param Ticket $child Child ticket to unlink
              */
-            public function removeLink(Ticket $child): void {
+            public function removeLink(Ticket $child): void
+            {
                 unset($this->relationships[$child->getId()]);
             }
 
@@ -166,24 +177,13 @@ class SubticketTestDataFactory {
              *
              * @return array All relationships [childId => parentId]
              */
-            public function getRelationships(): array {
+            public function getRelationships(): array
+            {
                 return $this->relationships;
             }
         };
     }
 
-    /**
-     * Create inactive subticket plugin mock
-     *
-     * @return object Inactive plugin instance
-     */
-    public static function createInactivePlugin(): object {
-        return new class {
-            public function isActive(): bool {
-                return false;
-            }
-        };
-    }
 
     /**
      * Create ticket for testing
@@ -191,7 +191,8 @@ class SubticketTestDataFactory {
      * @param array $overrides Override default values ['id' => 1, 'subject' => 'Test', 'dept_id' => 1]
      * @return Ticket Ticket instance registered in mock data
      */
-    public static function createTicket(array $overrides = []): Ticket {
+    public static function createTicket(array $overrides = []): Ticket
+    {
         self::$ticketCounter++;
 
         $defaults = [
@@ -219,7 +220,8 @@ class SubticketTestDataFactory {
      * @param array $overrides Additional ticket data overrides
      * @return Ticket Ticket with status object attached
      */
-    public static function createTicketWithStatus(string $statusName = 'Open', array $overrides = []): Ticket {
+    public static function createTicketWithStatus(string $statusName = 'Open', array $overrides = []): Ticket
+    {
         // Create status object
         $statusId = count(TicketStatus::$mockData) + 1;
         $status = new TicketStatus([
@@ -245,7 +247,8 @@ class SubticketTestDataFactory {
      * @param object|null $plugin Plugin instance (or null to create new)
      * @return array ['parent' => Ticket, 'child' => Ticket, 'plugin' => object]
      */
-    public static function createLinkedPair(?object $plugin = null): array {
+    public static function createLinkedPair(?object $plugin = null): array
+    {
         if ($plugin === null) {
             $plugin = self::createActivePlugin();
         }
@@ -270,7 +273,8 @@ class SubticketTestDataFactory {
      * @param object|null $plugin Plugin instance (or null to create new)
      * @return array ['parent' => Ticket, 'children' => [Ticket, ...], 'plugin' => object]
      */
-    public static function createParentWithChildren(int $childCount = 3, ?object $plugin = null): array {
+    public static function createParentWithChildren(int $childCount = 3, ?object $plugin = null): array
+    {
         if ($plugin === null) {
             $plugin = self::createActivePlugin();
         }

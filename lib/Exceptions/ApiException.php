@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Base of the errors the API answers with a specific HTTP status
  *

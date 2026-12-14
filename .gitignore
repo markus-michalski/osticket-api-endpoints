@@ -2,6 +2,10 @@
 .phpunit.result.cache
 .phpunit.cache/
 
+# osTicket source for PHPStan (tests/phpstan/osticket-source.sh) and its cache
+/.osticket/
+/.phpstan.cache/
+
 # Claude Code project documentation (machine-specific)
 CLAUDE.md
 

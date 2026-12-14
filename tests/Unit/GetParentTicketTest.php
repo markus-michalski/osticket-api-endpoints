@@ -32,11 +32,12 @@ use PHPUnit\Framework\TestCase;
  *   "parent": null
  * }
  */
-class GetParentTicketTest extends TestCase {
-
+class GetParentTicketTest extends TestCase
+{
     protected $controller;
 
-    protected function setUp(): void {
+    protected function setUp(): void
+    {
         parent::setUp();
 
         // Reset mock data
@@ -48,7 +49,8 @@ class GetParentTicketTest extends TestCase {
         SubticketPlugin::$getParentFailure = null;
     }
 
-    protected function tearDown(): void {
+    protected function tearDown(): void
+    {
         parent::tearDown();
 
         // Clean up
@@ -65,10 +67,10 @@ class GetParentTicketTest extends TestCase {
      * "no parent"; the exception must be caught inside the namespace of the
      * controller (a missing `use Exception;` would let it escape as a 500)
      */
-    public function testAFailingPluginLookupCountsAsNoParent(): void {
+    public function testAFailingPluginLookupCountsAsNoParent(): void
+    {
         Ticket::$mockData[200] = new Ticket(['id' => 200, 'number' => 'ABC200', 'subject' => 'Child', 'status_id' => 1, 'pid' => 100]);
         $apiKey = $this->createApiKeyWithPermission();
-        $this->registerSubticketPlugin();
         SubticketPlugin::$getParentFailure = new RuntimeException('plugin table missing');
 
         $controller = $this->createSubticketController();
@@ -92,7 +94,8 @@ class GetParentTicketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->getParent(int $childId): array
      */
-    public function testReturnsParentTicketWhenExists(): void {
+    public function testReturnsParentTicketWhenExists(): void
+    {
         // Arrange: Create parent ticket
         $parentStatus = new TicketStatus([
             'id' => 1,
@@ -121,8 +124,6 @@ class GetParentTicketTest extends TestCase {
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Act: Get parent ticket
         $controller = $this->createSubticketController();
@@ -130,14 +131,21 @@ class GetParentTicketTest extends TestCase {
         $result = $controller->getParent('ABC200');
 
         // Assert: Parent returned
-        $this->assertIsArray($result,
-            'Result should be an array');
+        $this->assertIsArray(
+            $result,
+            'Result should be an array'
+        );
 
-        $this->assertArrayHasKey('parent', $result,
-            'Result should have "parent" key');
+        $this->assertArrayHasKey(
+            'parent',
+            $result,
+            'Result should have "parent" key'
+        );
 
-        $this->assertNotNull($result['parent'],
-            'Parent should not be null when ticket has a parent');
+        $this->assertNotNull(
+            $result['parent'],
+            'Parent should not be null when ticket has a parent'
+        );
     }
 
     /**
@@ -152,7 +160,8 @@ class GetParentTicketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->getParent(int $childId): array
      */
-    public function testReturnsParentWithFullDetails(): void {
+    public function testReturnsParentWithFullDetails(): void
+    {
         // Arrange: Create status
         $parentStatus = new TicketStatus([
             'id' => 1,
@@ -182,8 +191,6 @@ class GetParentTicketTest extends TestCase {
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Act: Get parent ticket
         $controller = $this->createSubticketController();
@@ -193,30 +200,54 @@ class GetParentTicketTest extends TestCase {
         // Assert: Parent contains all required fields
         $parent = $result['parent'];
 
-        $this->assertArrayHasKey('ticket_id', $parent,
-            'Parent should have ticket_id');
+        $this->assertArrayHasKey(
+            'ticket_id',
+            $parent,
+            'Parent should have ticket_id'
+        );
 
-        $this->assertArrayHasKey('number', $parent,
-            'Parent should have number');
+        $this->assertArrayHasKey(
+            'number',
+            $parent,
+            'Parent should have number'
+        );
 
-        $this->assertArrayHasKey('subject', $parent,
-            'Parent should have subject');
+        $this->assertArrayHasKey(
+            'subject',
+            $parent,
+            'Parent should have subject'
+        );
 
-        $this->assertArrayHasKey('status', $parent,
-            'Parent should have status');
+        $this->assertArrayHasKey(
+            'status',
+            $parent,
+            'Parent should have status'
+        );
 
         // Assert: Field values are correct
-        $this->assertEquals(100, $parent['ticket_id'],
-            'Parent ticket_id should be 100');
+        $this->assertEquals(
+            100,
+            $parent['ticket_id'],
+            'Parent ticket_id should be 100'
+        );
 
-        $this->assertEquals('ABC100', $parent['number'],
-            'Parent number should be ABC100');
+        $this->assertEquals(
+            'ABC100',
+            $parent['number'],
+            'Parent number should be ABC100'
+        );
 
-        $this->assertEquals('Parent Ticket', $parent['subject'],
-            'Parent subject should be "Parent Ticket"');
+        $this->assertEquals(
+            'Parent Ticket',
+            $parent['subject'],
+            'Parent subject should be "Parent Ticket"'
+        );
 
-        $this->assertEquals('Open', $parent['status'],
-            'Parent status should be "Open"');
+        $this->assertEquals(
+            'Open',
+            $parent['status'],
+            'Parent status should be "Open"'
+        );
     }
 
     /**
@@ -232,7 +263,8 @@ class GetParentTicketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->getParent(int $childId): array
      */
-    public function testReturnsNullWhenTicketHasNoParent(): void {
+    public function testReturnsNullWhenTicketHasNoParent(): void
+    {
         // Arrange: Create ticket WITHOUT parent
         $ticket = new Ticket([
             'id' => 200,
@@ -246,8 +278,6 @@ class GetParentTicketTest extends TestCase {
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Act: Get parent ticket
         $controller = $this->createSubticketController();
@@ -255,14 +285,21 @@ class GetParentTicketTest extends TestCase {
         $result = $controller->getParent('ABC200');
 
         // Assert: Parent is null
-        $this->assertIsArray($result,
-            'Result should be an array');
+        $this->assertIsArray(
+            $result,
+            'Result should be an array'
+        );
 
-        $this->assertArrayHasKey('parent', $result,
-            'Result should have "parent" key');
+        $this->assertArrayHasKey(
+            'parent',
+            $result,
+            'Result should have "parent" key'
+        );
 
-        $this->assertNull($result['parent'],
-            'Parent should be null when ticket has no parent');
+        $this->assertNull(
+            $result['parent'],
+            'Parent should be null when ticket has no parent'
+        );
     }
 
     /**
@@ -279,15 +316,14 @@ class GetParentTicketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->getParent(int $childId): array
      */
-    public function testReturns404WhenTicketNotFound(): void {
+    public function testReturns404WhenTicketNotFound(): void
+    {
         // Arrange: No ticket with ID 999
         // Ticket::$mockData is empty
 
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -314,7 +350,8 @@ class GetParentTicketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->getParent(int $childId): array
      */
-    public function testReturns401WhenApiKeyLacksPermission(): void {
+    public function testReturns401WhenApiKeyLacksPermission(): void
+    {
         // Arrange: Create ticket
         $ticket = new Ticket([
             'id' => 200,
@@ -334,8 +371,6 @@ class GetParentTicketTest extends TestCase {
             ]
         ]);
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -362,7 +397,8 @@ class GetParentTicketTest extends TestCase {
      *
      * Implementation Method: SubticketApiController->getParent(int $childId): array
      */
-    public function testReturns500WhenPluginNotAvailable(): void {
+    public function testReturns500WhenPluginNotAvailable(): void
+    {
         // Arrange: Create ticket
         $ticket = new Ticket([
             'id' => 200,
@@ -407,12 +443,11 @@ class GetParentTicketTest extends TestCase {
      * Note: In PHP 7.4+, type declaration "int" will auto-convert strings to int,
      * but we should still test validation logic for invalid inputs.
      */
-    public function testHandlesInvalidTicketId(): void {
+    public function testHandlesInvalidTicketId(): void
+    {
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Expect Exception
         $this->expectException(Exception::class);
@@ -442,7 +477,8 @@ class GetParentTicketTest extends TestCase {
      *
      * Note: This tests data integrity - what happens when pid points to non-existent ticket
      */
-    public function testHandlesOrphanedParentReference(): void {
+    public function testHandlesOrphanedParentReference(): void
+    {
         // Arrange: Create child ticket with parent reference
         $childTicket = new Ticket([
             'id' => 200,
@@ -459,8 +495,6 @@ class GetParentTicketTest extends TestCase {
         // Arrange: API key with permission
         $apiKey = $this->createApiKeyWithPermission();
 
-        // Arrange: Plugin available
-        $this->registerSubticketPlugin();
 
         // Act: Get parent ticket
         $controller = $this->createSubticketController();
@@ -469,14 +503,21 @@ class GetParentTicketTest extends TestCase {
 
         // Assert: Should handle gracefully (return null)
         // When parent reference is orphaned, plugin returns null gracefully
-        $this->assertIsArray($result,
-            'Result should be an array');
+        $this->assertIsArray(
+            $result,
+            'Result should be an array'
+        );
 
-        $this->assertArrayHasKey('parent', $result,
-            'Result should have "parent" key');
+        $this->assertArrayHasKey(
+            'parent',
+            $result,
+            'Result should have "parent" key'
+        );
 
-        $this->assertNull($result['parent'],
-            'Parent should be null when parent ticket does not exist (orphaned reference)');
+        $this->assertNull(
+            $result['parent'],
+            'Parent should be null when parent ticket does not exist (orphaned reference)'
+        );
     }
 
     // ========================================================================
@@ -488,7 +529,8 @@ class GetParentTicketTest extends TestCase {
      *
      * @return API API key object
      */
-    private function createApiKeyWithPermission(): API {
+    private function createApiKeyWithPermission(): API
+    {
         $apiKey = new API([
             'key' => 'test-key-with-permission',
             'permissions' => [
@@ -503,35 +545,14 @@ class GetParentTicketTest extends TestCase {
         return $apiKey;
     }
 
-    /**
-     * Register active Subticket plugin in PluginManager
-     *
-     * @return void
-     */
-    private function registerSubticketPlugin(): void {
-        $mockPlugin = new class {
-            public function isActive() { return true; }
-            public function getName() { return 'Subticket Plugin'; }
-
-            // Mock method for getParent (will be used in implementation)
-            public function getParent($childTicket) {
-                $parentId = $childTicket->getPid();
-                if (!$parentId) {
-                    return null;
-                }
-                return Ticket::lookup($parentId);
-            }
-        };
-
-        PluginManager::getInstance()->registerPlugin('subticket', $mockPlugin);
-    }
 
     /**
      * Create SubticketApiController instance
      *
      * @return SubticketApiController Controller instance
      */
-    private function createSubticketController() {
+    private function createSubticketController()
+    {
         // This will fail in RED phase if method doesn't exist yet
         require_once __DIR__ . '/../../lib/Controllers/SubticketApiController.php';
         return new SubticketApiController();

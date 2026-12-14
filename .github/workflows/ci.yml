@@ -17,14 +17,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.2', '8.3', '8.4']
+        php-version: ['8.3', '8.4', '8.5']
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP ${{ matrix.php-version }}
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php-version }}
           extensions: mbstring, json
@@ -35,6 +35,10 @@ jobs:
 
       - name: Install Composer Dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
+
+      # Security advisories of the (development) dependencies in composer.lock
+      - name: Composer Audit
+        run: composer audit --locked
 
       - name: PHP Syntax Check
         run: |
@@ -47,6 +51,33 @@ jobs:
       - name: Run PHPUnit Tests
         run: vendor/bin/phpunit --testdox
 
+  static-analysis:
+    name: Static Analysis (PHPStan, PHPCS)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Install Composer Dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: PHPCS (PSR-12, phpcs.xml.dist)
+        run: vendor/bin/phpcs
+
+      # PHPStan reads osTicket's own classes from the release the smoke test uses
+      - name: Download osTicket source
+        run: tests/phpstan/osticket-source.sh
+
+      - name: PHPStan (phpstan.neon.dist)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
+
   smoke:
     name: Smoke Test (osTicket 1.18.5, PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
@@ -55,14 +86,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.2', '8.3', '8.4']
+        php-version: ['8.3', '8.4', '8.5']
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup PHP ${{ matrix.php-version }}
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php-version }}
           coverage: none
@@ -80,7 +111,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Verify Required Files
         run: |
@@ -150,3 +181,7 @@ jobs:
           test -f lib/Enums/Permission.php || { echo "Error: Permission enum not found"; exit 1; }
           test -f lib/Enums/SortField.php || { echo "Error: SortField enum not found"; exit 1; }
           echo "✓ All library files present"
+
+      # Builds the ZIP from .releaseinclude and compares it with the runtime files
+      - name: Verify Release ZIP Contents
+        run: tests/Release/check-zip.sh

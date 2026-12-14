@@ -60,7 +60,7 @@ class RecordingControllerHandlers extends ApiEndpointHandlers
 
     protected function ticketController(): ExtendedTicketApiController
     {
-        return new class(null) extends ExtendedTicketApiController {
+        return new class (null) extends ExtendedTicketApiController {
             public function getTicket(string|int $ticketIdentifier): array
             {
                 return (array)RecordingControllerHandlers::record('getTicket', [$ticketIdentifier]);
@@ -107,7 +107,7 @@ class RecordingControllerHandlers extends ApiEndpointHandlers
 
     protected function subticketController(): SubticketApiController
     {
-        return new class(null) extends SubticketApiController {
+        return new class (null) extends SubticketApiController {
             public function requireSubticketPermission(): void
             {
             }

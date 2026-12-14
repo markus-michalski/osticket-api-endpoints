@@ -44,7 +44,7 @@ class RoutingTestPlugin extends ApiEndpointsPlugin
         return $this->handlers;
     }
 
-    function handleTicketCreation($format)
+    public function handleTicketCreation($format)
     {
         $this->handlers->calls[] = ['handleTicketCreation', [$format]];
         return null;
@@ -106,11 +106,13 @@ class ApiRoutingTest extends TestCase
      */
     private function coreDispatcher(): Dispatcher
     {
-        return patterns('',
+        return patterns(
+            '',
             url_post('^/tickets\.(?P<format>xml|json|email)$', function ($format) {
                 $this->coreCalls[] = 'create:' . $format;
             }),
-            url('^/tasks/', patterns('',
+            url('^/tasks/', patterns(
+                '',
                 url_post('^cron$', function () {
                     $this->coreCalls[] = 'tasks';
                 })
