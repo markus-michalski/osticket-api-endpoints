@@ -419,8 +419,10 @@ paths:
         2. Parent ticket exists
         3. Child ticket exists
         4. Child does not already have a parent
+        5. Neither ticket is merged (Subticket Manager after 2.1.1)
+        6. The link does not create a loop
 
-        Uses HTTP 422 (not 409) for duplicate relationships because osTicket's
+        Uses HTTP 422 (not 409) for these conflicts because osTicket's
         `Http::response()` does not support 409.
       tags:
         - Subticket Management
@@ -495,7 +497,12 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          description: Child already has a parent
+          description: |
+            The link conflicts with the current state. `message` names the reason:
+            - `Subticket relationship already exists`
+            - `Child ticket already has a different parent`
+            - `Merged tickets cannot be linked`
+            - `Link would create a loop`
           content:
             application/json:
               schema:
@@ -557,6 +564,8 @@ paths:
         a standalone ticket again.
 
         This is safe and reversible — tickets can be re-linked using the create endpoint.
+
+        A ticket that was merged into another one cannot be unlinked.
       tags:
         - Subticket Management
       parameters:
@@ -590,6 +599,18 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          description: |
+            The ticket was merged into another one (`Merged tickets cannot be
+            unlinked`). Only with Subticket Manager after 2.1.1; earlier
+            releases unlink it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/XmlErrorResponse'
         '500':
           $ref: '#/components/responses/PluginUnavailable'
 

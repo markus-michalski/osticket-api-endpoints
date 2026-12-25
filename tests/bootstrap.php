@@ -297,6 +297,8 @@ if (!class_exists('Ticket')) {
         public ?string $noteRefusal = null;
         /** Whether save() fails (a database error) */
         public bool $failSave = false;
+        /** How osTicket merged the ticket: combine, separate or visual (linked or neither) */
+        public string $mergeType = 'visual';
         /**
          * The agent osTicket assigns when a ticket is reopened, saved in a
          * step of its own as core's setStatus() does; false: none
@@ -455,6 +457,10 @@ if (!class_exists('Ticket')) {
         public function isChild()
         {
             return $this->isChild;
+        }
+        public function getMergeType()
+        {
+            return $this->mergeType;
         }
         public function getCreateDate()
         {
@@ -1312,6 +1318,7 @@ if (!class_exists('Signal')) {
 
 // Mock SubticketPlugin class
 if (!class_exists('SubticketPlugin')) {
+    // Behaves like release 2.1.1; NextSubticketPlugin adds what later ones do
     class SubticketPlugin
     {
         /**
@@ -1328,6 +1335,9 @@ if (!class_exists('SubticketPlugin')) {
 
         /** Throwable getParent() throws, as a plugin that fails does */
         public static ?Throwable $getParentFailure = null;
+
+        /** Whether linkTicket() and unlinkTicket() fail (a database error) */
+        public static bool $failWrites = false;
 
         /**
          * Constructor - throws exception if plugin is disabled
@@ -1346,6 +1356,7 @@ if (!class_exists('SubticketPlugin')) {
         {
             self::$callLog = [];
             self::$getParentFailure = null;
+            self::$failWrites = false;
         }
 
         /**
@@ -1371,8 +1382,9 @@ if (!class_exists('SubticketPlugin')) {
                 return null;
             }
 
+            // A database row: the ID is a string
             return [
-                'ticket_id' => $parentTicket->getId(),
+                'ticket_id' => (string)$parentTicket->getId(),
                 'number' => $parentTicket->getNumber(),
                 'subject' => $parentTicket->getSubject(),
                 'status' => $parentTicket->getStatus() ? $parentTicket->getStatus()->getName() : 'Open',
@@ -1421,8 +1433,15 @@ if (!class_exists('SubticketPlugin')) {
             ];
 
             $childTicket = Ticket::lookup($childId);
-            if (!$childTicket) {
+            if (!$childTicket || self::$failWrites) {
                 return false;
+            }
+
+            // Refuses a loop
+            for ($ticket = Ticket::lookup($parentId); $ticket; $ticket = Ticket::lookup((int)$ticket->getPid())) {
+                if ($ticket->getPid() === $childId) {
+                    return false;
+                }
             }
 
             $childTicket->setPid($parentId);
@@ -1446,7 +1465,7 @@ if (!class_exists('SubticketPlugin')) {
             ];
 
             $childTicket = Ticket::lookup($childId);
-            if (!$childTicket) {
+            if (!$childTicket || self::$failWrites) {
                 return false;
             }
 
@@ -1673,6 +1692,7 @@ spl_autoload_register(function ($class) {
 // Load test fixtures
 require_once __DIR__ . '/fixtures/SubticketTestDataFactory.php';
 require_once __DIR__ . '/fixtures/OsTicketDispatcher.php';
+require_once __DIR__ . '/fixtures/NextSubticketPlugin.php';
 
 // Load controller classes
 require_once __DIR__ . '/../lib/Controllers/ExtendedTicketApiController.php';

@@ -120,12 +120,14 @@ Creates a parent-child relationship between two tickets.
 - `400` - Invalid ticket IDs or self-link attempt
 - `403` - API key not authorized
 - `404` - Parent or child ticket not found
-- `422` - Child already has a parent
+- `422` - Child already has a parent, one of the tickets is merged, or the link would create a loop
 - `500` - Subticket plugin not available (with this message)
 
 **Validation:**
 - Parent and child must not be the same ticket
 - The child must not have a parent yet
+- Neither ticket may be merged (Subticket Manager after 2.1.1; earlier releases link a merged parent)
+- The link must not create a loop
 - Both tickets must exist
 
 ---
@@ -158,6 +160,7 @@ No request body.
 - `400` - Invalid child ticket ID
 - `403` - API key not authorized
 - `404` - Child ticket not found or child has no parent
+- `422` - Child was merged into another ticket (Subticket Manager after 2.1.1; earlier releases unlink it)
 - `500` - Subticket plugin not available (with this message)
 
 ---
@@ -342,6 +345,16 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 **Fix:**
 1. Unlink it first: `DELETE /api/tickets/{child_number}/parent.json`
 2. Then link it again: `POST /api/tickets/{parent_number}/subtickets.json`
+
+### "Merged tickets cannot be linked" / "Merged tickets cannot be unlinked" (422)
+
+**Cause:** osTicket merged the ticket. It keeps the messages of a merged ticket in its parent, so the connection must not change.
+
+**Fix:** none; use a ticket that is not merged
+
+### "Link would create a loop" (422)
+
+**Cause:** the parent ticket is already below the child ticket in the hierarchy
 
 ## Support
 

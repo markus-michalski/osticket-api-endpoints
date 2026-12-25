@@ -25,9 +25,9 @@ use TicketStatus;
 /**
  * Subticket API Controller
  *
- * Conflicts (a child that already has a parent) are answered with 422, not
- * 409: osTicket's Http::response() sends a status code it has no text for
- * as 500.
+ * Conflicts (a child that already has a parent, a merged ticket, a link that
+ * would create a loop) are answered with 422, not 409: osTicket's
+ * Http::response() sends a status code it has no text for as 500.
  *
  * Parent/child links between tickets: get parent, list children, link and
  * unlink. Needs the can_manage_subtickets permission (and can_read_tickets
@@ -273,7 +273,9 @@ class SubticketApiController extends ExtendedTicketApiController
      * @throws ValidationException 400 - Invalid ticket numbers or self-link attempt
      * @throws ForbiddenException 403 - API key not authorized
      * @throws NotFoundException 404 - Parent or child ticket not found
-     * @throws ConflictException 422 - Child already has a parent
+     * @throws ConflictException 422 - Child already has a parent, a ticket is merged, or
+     *         the link would create a loop
+     * @throws RuntimeException 500 - The plugin could not save the link
      */
     public function createLink(string $parentNumber, string $childNumber): array
     {
@@ -315,6 +317,11 @@ class SubticketApiController extends ExtendedTicketApiController
         $existingParent = $plugin->getParent($childTicket->getId());
 
         if ($existingParent) {
+            // osTicket stores the merge parent as the parent, and a merged
+            // child must not be unlinked from it to be linked elsewhere
+            if ($this->hasMergedThreads($childTicket)) {
+                throw new ConflictException('Merged tickets cannot be linked');
+            }
             // Check if it's the same parent (relationship already exists)
             if ((int)$existingParent['ticket_id'] === $parentTicket->getId()) {
                 // Note: Using HTTP 422 instead of 409 because osTicket's Http::response()
@@ -330,6 +337,16 @@ class SubticketApiController extends ExtendedTicketApiController
         $success = $plugin->linkTicket($childTicket->getId(), $parentTicket->getId());
 
         if (!$success) {
+            // Releases up to 2.1.1 have no isMergedChild() and link merged tickets
+            if (
+                method_exists($plugin, 'isMergedChild')
+                && ($this->hasMergedThreads($parentTicket) || $this->hasMergedThreads($childTicket))
+            ) {
+                throw new ConflictException('Merged tickets cannot be linked');
+            }
+            if ($this->isAncestor($plugin, $childTicket->getId(), $parentTicket->getId())) {
+                throw new ConflictException('Link would create a loop');
+            }
             throw new RuntimeException('Failed to create subticket relationship');
         }
 
@@ -350,6 +367,8 @@ class SubticketApiController extends ExtendedTicketApiController
      * @throws ValidationException 400 - Invalid child ticket number
      * @throws ForbiddenException 403 - API key not authorized
      * @throws NotFoundException 404 - Child ticket not found or child has no parent
+     * @throws ConflictException 422 - Child was merged into another ticket
+     * @throws RuntimeException 500 - The plugin could not remove the link
      */
     public function unlinkChild(string $childNumber): array
     {
@@ -381,6 +400,10 @@ class SubticketApiController extends ExtendedTicketApiController
         $success = $plugin->unlinkTicket($childTicket->getId());
 
         if (!$success) {
+            // Releases up to 2.1.1 have no isMergedChild() and unlink merged tickets
+            if (method_exists($plugin, 'isMergedChild') && $plugin->isMergedChild($childTicket->getId())) {
+                throw new ConflictException('Merged tickets cannot be unlinked');
+            }
             throw new RuntimeException('Failed to unlink subticket');
         }
 
@@ -390,6 +413,40 @@ class SubticketApiController extends ExtendedTicketApiController
             'message' => 'Subticket relationship removed successfully',
             'child' => $this->formatTicketData($childTicket),
         ];
+    }
+
+    /**
+     * Whether osTicket merged the ticket with others, as parent or child
+     *
+     * Not Ticket::isMerged(): that is also true for tickets that are only linked.
+     */
+    private function hasMergedThreads(Ticket $ticket): bool
+    {
+        return $ticket->getMergeType() !== 'visual';
+    }
+
+    /**
+     * Whether a ticket is above another one in the subticket hierarchy
+     *
+     * @param SubticketPlugin $plugin
+     */
+    private function isAncestor($plugin, int $ancestorId, int $ticketId): bool
+    {
+        // Visited tickets end the search, in case the database holds a loop
+        $visited = [];
+        while (!isset($visited[$ticketId])) {
+            $visited[$ticketId] = true;
+            $parent = $plugin->getParent($ticketId);
+            if (!$parent) {
+                return false;
+            }
+            $ticketId = (int)$parent['ticket_id'];
+            if ($ticketId === $ancestorId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
