@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use ApiEndpoints\Controllers\SubticketApiController;
 use ApiEndpoints\Exceptions\ConflictException;
+use ApiEndpoints\Exceptions\ValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -44,7 +45,7 @@ class SubticketRefusalTest extends TestCase
     #[DataProvider('mergeTypes')]
     public function linkingToAMergedParentIsRefused(string $mergeType): void
     {
-        $this->ticket(100, null, $mergeType);
+        $this->mergeParent(100, null, $mergeType);
         $this->ticket(200);
 
         $this->assertConflict(self::CANNOT_LINK, fn() => $this->controller()->createLink('T100', 'T200'));
@@ -55,7 +56,7 @@ class SubticketRefusalTest extends TestCase
     public function linkingAMergedParentAsChildIsRefused(string $mergeType): void
     {
         $this->ticket(100);
-        $this->ticket(200, null, $mergeType);
+        $this->mergeParent(200, null, $mergeType);
 
         $this->assertConflict(self::CANNOT_LINK, fn() => $this->controller()->createLink('T100', 'T200'));
     }
@@ -75,22 +76,62 @@ class SubticketRefusalTest extends TestCase
      */
     #[Test]
     #[DataProvider('newParents')]
-    public function linkingAMergedChildIsRefused(string $newParent): void
+    public function linkingAMergedChildIsRefused(string $newParent, bool $next): void
     {
+        $this->usePlugin($next);
         $this->ticket(100);
-        $this->ticket(150, null, 'combine');
+        $this->mergeParent(150);
         $this->ticket(200, 150, 'combine');
 
         $this->assertConflict(self::CANNOT_LINK, fn() => $this->controller()->createLink($newParent, 'T200'));
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, bool}>
      */
     public static function newParents(): iterable
     {
-        yield 'another ticket' => ['T100'];
-        yield 'the ticket it was merged into' => ['T150'];
+        foreach (self::pluginVersions() as $version => [$next]) {
+            yield "another ticket, {$version}" => ['T100', $next];
+            yield "the ticket it was merged into, {$version}" => ['T150', $next];
+        }
+    }
+
+    /**
+     * A ticket others were merged into can be a subticket itself, and 2.1.1
+     * links it: repeating that request must not claim the opposite
+     */
+    #[Test]
+    #[DataProvider('pluginVersions')]
+    public function linkingAMergedParentToItsOwnParentAgainReportsTheExistingLink(bool $next): void
+    {
+        $this->usePlugin($next);
+        $this->ticket(100);
+        $this->mergeParent(200, 100);
+
+        $this->assertConflict(
+            'Subticket relationship already exists',
+            fn() => $this->controller()->createLink('T100', 'T200')
+        );
+    }
+
+    /**
+     * "already has a different parent" suggests to unlink first. After that,
+     * only 2.1.1 would link the ticket again.
+     */
+    #[Test]
+    #[DataProvider('pluginVersions')]
+    public function movingAMergedParentIsRefusedWithTheReasonOfTheRelease(bool $next): void
+    {
+        $this->usePlugin($next);
+        $this->ticket(100);
+        $this->ticket(150);
+        $this->mergeParent(200, 100);
+
+        $this->assertConflict(
+            $next ? self::CANNOT_LINK : 'Child ticket already has a different parent',
+            fn() => $this->controller()->createLink('T150', 'T200')
+        );
     }
 
     #[Test]
@@ -110,10 +151,58 @@ class SubticketRefusalTest extends TestCase
         }
     }
 
+    /**
+     * 2.1.1 looks at 10 levels only and would link this one
+     */
+    #[Test]
+    public function aLoopInALongChainIsRefusedByLaterReleases(): void
+    {
+        $this->ticket(1);
+        for ($id = 2; $id <= 15; $id++) {
+            $this->ticket($id, $id - 1);
+        }
+
+        $this->assertConflict('Link would create a loop', fn() => $this->controller()->createLink('T15', 'T1'));
+    }
+
+    /**
+     * A database that ignores case finds the same ticket for abc1 and ABC1
+     */
+    #[Test]
+    public function twoSpellingsOfTheSameNumberAreALinkToItself(): void
+    {
+        $this->ticket(100);
+        Ticket::$mockDataByNumber['t100'] = Ticket::lookup(100);
+
+        $this->expectExceptionObject(new ValidationException('Cannot link ticket to itself'));
+        $this->controller()->createLink('T100', 't100');
+    }
+
+    #[Test]
+    public function unlinkingAMergedParentFromItsParentWorks(): void
+    {
+        $this->ticket(100);
+        $this->mergeParent(200, 100);
+
+        $this->assertTrue($this->controller()->unlinkChild('T200')['success']);
+        $this->assertNull(Ticket::lookup(200)->getPid());
+    }
+
+    #[Test]
+    public function aFailedUnlinkOfAMergedParentIsAnInternalError(): void
+    {
+        $this->ticket(100);
+        $this->mergeParent(200, 100);
+        SubticketPlugin::$failWrites = true;
+
+        $this->expectExceptionObject(new RuntimeException('Failed to unlink subticket'));
+        $this->controller()->unlinkChild('T200');
+    }
+
     #[Test]
     public function unlinkingAMergedChildIsRefused(): void
     {
-        $this->ticket(100, null, 'separate');
+        $this->mergeParent(100, null, 'separate');
         $this->ticket(200, 100, 'separate');
 
         $this->assertConflict(
@@ -178,7 +267,7 @@ class SubticketRefusalTest extends TestCase
     public function release211StillLinksAndUnlinksMergedTickets(): void
     {
         $this->usePlugin(false);
-        $this->ticket(100, null, 'combine');
+        $this->mergeParent(100);
         $this->ticket(200);
         $this->ticket(300, 100, 'combine');
 
@@ -193,7 +282,7 @@ class SubticketRefusalTest extends TestCase
     public function aFailureOfRelease211OnMergedTicketsIsAnInternalError(): void
     {
         $this->usePlugin(false);
-        $this->ticket(100, null, 'combine');
+        $this->mergeParent(100);
         $this->ticket(200);
         SubticketPlugin::$failWrites = true;
 
@@ -223,6 +312,12 @@ class SubticketRefusalTest extends TestCase
         $ticket = new Ticket(['id' => $id, 'number' => "T{$id}", 'pid' => $pid]);
         $ticket->mergeType = $mergeType;
         Ticket::$mockData[$id] = $ticket;
+    }
+
+    private function mergeParent(int $id, ?int $pid = null, string $mergeType = 'combine'): void
+    {
+        $this->ticket($id, $pid, $mergeType);
+        Ticket::lookup($id)->mergeParent = true;
     }
 
     private function controller(): SubticketApiController

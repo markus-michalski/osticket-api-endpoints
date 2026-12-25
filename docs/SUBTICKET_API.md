@@ -5,7 +5,7 @@ API endpoints for managing parent-child relationships between tickets (subticket
 ## Requirements
 
 - API key with the `can_manage_subtickets` permission; get parent and list children also need `can_read_tickets`; create link and unlink need only `can_manage_subtickets`
-- [Subticket Manager Plugin](https://github.com/clonemeagain/plugin-subticket) installed and active
+- [Subticket Manager Plugin](https://github.com/markus-michalski/osticket-subticket-manager) installed and active
 
 ## Endpoints
 
@@ -126,8 +126,8 @@ Creates a parent-child relationship between two tickets.
 **Validation:**
 - Parent and child must not be the same ticket
 - The child must not have a parent yet
-- Neither ticket may be merged (Subticket Manager after 2.1.1; earlier releases link a merged parent)
-- The link must not create a loop
+- Neither ticket may be merged (Subticket Manager up to 2.1.1 still links a merged parent)
+- The link must not create a loop (Subticket Manager up to 2.1.1 checks 10 levels only)
 - Both tickets must exist
 
 ---
@@ -324,7 +324,7 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 **Cause:** the Subticket Manager plugin is not installed or not active
 
 **Fix:**
-1. Install the plugin: https://github.com/clonemeagain/plugin-subticket
+1. Install the plugin: https://github.com/markus-michalski/osticket-subticket-manager
 2. Enable it: Admin Panel → Manage → Plugins
 3. Check with `GET /api/tickets/{ticket_number}/parent.json`
 

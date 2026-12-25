@@ -313,21 +313,30 @@ class SubticketApiController extends ExtendedTicketApiController
             throw new NotFoundException('Child ticket not found');
         }
 
+        // The database may ignore case, so two numbers can name one ticket
+        if ($parentTicket->getId() === $childTicket->getId()) {
+            throw new ValidationException('Cannot link ticket to itself');
+        }
+
         // 8. Check if child already has a parent
         $existingParent = $plugin->getParent($childTicket->getId());
 
         if ($existingParent) {
-            // osTicket stores the merge parent as the parent, and a merged
-            // child must not be unlinked from it to be linked elsewhere
-            if ($this->hasMergedThreads($childTicket)) {
-                throw new ConflictException('Merged tickets cannot be linked');
-            }
+            // osTicket stores the ticket a merged child was merged into as its parent
+            $merged = $this->hasMergedThreads($childTicket);
+            $mergedChild = $merged && !$childTicket->isParent();
+
             // Check if it's the same parent (relationship already exists)
-            if ((int)$existingParent['ticket_id'] === $parentTicket->getId()) {
+            if (!$mergedChild && (int)$existingParent['ticket_id'] === $parentTicket->getId()) {
                 // Note: Using HTTP 422 instead of 409 because osTicket's Http::response()
                 // doesn't support 409 and falls back to 500. HTTP 422 is semantically
                 // correct for "cannot process because duplicate relationship exists"
                 throw new ConflictException('Subticket relationship already exists');
+            }
+            // Unlinking first, as for any other parent, is no way out: a merged
+            // child must stay, and a merged parent could not be linked again
+            if ($mergedChild || ($merged && $this->refusesMergedTickets($plugin))) {
+                throw new ConflictException('Merged tickets cannot be linked');
             }
             // Different parent exists
             throw new ConflictException('Child ticket already has a different parent');
@@ -337,9 +346,8 @@ class SubticketApiController extends ExtendedTicketApiController
         $success = $plugin->linkTicket($childTicket->getId(), $parentTicket->getId());
 
         if (!$success) {
-            // Releases up to 2.1.1 have no isMergedChild() and link merged tickets
             if (
-                method_exists($plugin, 'isMergedChild')
+                $this->refusesMergedTickets($plugin)
                 && ($this->hasMergedThreads($parentTicket) || $this->hasMergedThreads($childTicket))
             ) {
                 throw new ConflictException('Merged tickets cannot be linked');
@@ -400,7 +408,7 @@ class SubticketApiController extends ExtendedTicketApiController
         $success = $plugin->unlinkTicket($childTicket->getId());
 
         if (!$success) {
-            // Releases up to 2.1.1 have no isMergedChild() and unlink merged tickets
+            // Releases up to 2.1.1 lack the method and unlink merged tickets
             if (method_exists($plugin, 'isMergedChild') && $plugin->isMergedChild($childTicket->getId())) {
                 throw new ConflictException('Merged tickets cannot be unlinked');
             }
@@ -413,6 +421,18 @@ class SubticketApiController extends ExtendedTicketApiController
             'message' => 'Subticket relationship removed successfully',
             'child' => $this->formatTicketData($childTicket),
         ];
+    }
+
+    /**
+     * Whether the Subticket Manager release refuses to link merged tickets
+     *
+     * Releases up to 2.1.1 link them; isMergedChild() came with the refusal.
+     *
+     * @param SubticketPlugin $plugin
+     */
+    private function refusesMergedTickets($plugin): bool
+    {
+        return method_exists($plugin, 'isMergedChild');
     }
 
     /**

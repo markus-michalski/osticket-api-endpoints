@@ -419,8 +419,10 @@ paths:
         2. Parent ticket exists
         3. Child ticket exists
         4. Child does not already have a parent
-        5. Neither ticket is merged (Subticket Manager after 2.1.1)
-        6. The link does not create a loop
+        5. Neither ticket is merged (Subticket Manager up to 2.1.1 still links a
+           merged parent)
+        6. The link does not create a loop (Subticket Manager up to 2.1.1 checks
+           10 levels only)
 
         Uses HTTP 422 (not 409) for these conflicts because osTicket's
         `Http::response()` does not support 409.
@@ -563,9 +565,10 @@ paths:
         Remove the parent-child relationship of a child ticket, making it
         a standalone ticket again.
 
-        This is safe and reversible — tickets can be re-linked using the create endpoint.
+        Tickets that are not merged can be linked again using the create endpoint.
 
-        A ticket that was merged into another one cannot be unlinked.
+        Subticket Manager after 2.1.1 does not unlink a ticket that was merged
+        into another one.
       tags:
         - Subticket Management
       parameters:

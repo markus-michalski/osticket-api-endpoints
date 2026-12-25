@@ -299,6 +299,8 @@ if (!class_exists('Ticket')) {
         public bool $failSave = false;
         /** How osTicket merged the ticket: combine, separate or visual (linked or neither) */
         public string $mergeType = 'visual';
+        /** Whether other tickets were merged into or linked to this one (core: FLAG_PARENT) */
+        public bool $mergeParent = false;
         /**
          * The agent osTicket assigns when a ticket is reopened, saved in a
          * step of its own as core's setStatus() does; false: none
@@ -457,6 +459,10 @@ if (!class_exists('Ticket')) {
         public function isChild()
         {
             return $this->isChild;
+        }
+        public function isParent()
+        {
+            return $this->mergeParent;
         }
         public function getMergeType()
         {
@@ -1437,15 +1443,32 @@ if (!class_exists('SubticketPlugin')) {
                 return false;
             }
 
-            // Refuses a loop
-            for ($ticket = Ticket::lookup($parentId); $ticket; $ticket = Ticket::lookup((int)$ticket->getPid())) {
-                if ($ticket->getPid() === $childId) {
-                    return false;
-                }
+            if ($this->isDescendant($parentId, $childId)) {
+                return false;
             }
 
             $childTicket->setPid($parentId);
             return true;
+        }
+
+        /** Levels isDescendant() looks at; a loop above them is not found */
+        protected const MAX_HIERARCHY_DEPTH = 10;
+
+        /**
+         * Whether a ticket is below another one
+         */
+        protected function isDescendant($ticketId, $ancestorId): bool
+        {
+            $visited = [];
+            while (count($visited) < static::MAX_HIERARCHY_DEPTH && !isset($visited[$ticketId])) {
+                $visited[$ticketId] = true;
+                $ticketId = (int)Ticket::lookup($ticketId)?->getPid();
+                if ($ticketId === $ancestorId) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /**
