@@ -38,7 +38,6 @@ class MergedParentTicketTest extends TestCase
             1 => new Dept(['id' => 1, 'name' => 'Support']),
             2 => new Dept(['id' => 2, 'name' => 'Sales']),
         ];
-        SubticketPlugin::$mockEnabled = false;
         $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
         $this->previousErrorLog = (string)ini_get('error_log');
         ini_set('error_log', '/dev/null');
@@ -69,22 +68,43 @@ class MergedParentTicketTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string}>
+     * @return iterable<string, array{string, string, bool}>
      */
     public static function refusedUpdates(): iterable
     {
-        yield 'merged child to another parent' => ['T300', 'T100'];
-        yield 'merged parent to another ticket' => ['T200', 'T100'];
-        yield 'ticket below a merged parent' => ['T100', 'T200'];
-        yield 'ticket below a merged child' => ['T100', 'T300'];
-        // osTicket's setPid() would clear the parent
-        yield 'merged child below itself' => ['T300', 'T300'];
+        yield from self::withAndWithoutPlugin([
+            'merged child to another parent' => ['T300', 'T100'],
+            'merged parent to another ticket' => ['T200', 'T100'],
+            'ticket below a merged parent' => ['T100', 'T200'],
+            'ticket below a merged child' => ['T100', 'T300'],
+            // osTicket's setPid() would clear the parent
+            'merged child below itself' => ['T300', 'T300'],
+        ]);
+    }
+
+    /**
+     * Every case with Subticket Manager active (2.1.1, which itself links
+     * merged tickets) and without it: the refusal does not depend on it
+     *
+     * @param array<string, list<string>> $cases
+     * @return iterable<string, list<string|bool>>
+     */
+    private static function withAndWithoutPlugin(array $cases): iterable
+    {
+        foreach ($cases as $name => $case) {
+            yield "{$name}, without Subticket Manager" => [...$case, false];
+            yield "{$name}, with Subticket Manager" => [...$case, true];
+        }
     }
 
     #[Test]
     #[DataProvider('refusedUpdates')]
-    public function anUpdateThatLinksAMergedTicketChangesNothing(string $number, string $parentNumber): void
-    {
+    public function anUpdateThatLinksAMergedTicketChangesNothing(
+        string $number,
+        string $parentNumber,
+        bool $pluginActive
+    ): void {
+        SubticketPlugin::$mockEnabled = $pluginActive;
         $ticket = Ticket::lookupByNumber($number);
         $pid = $ticket->getPid();
 
@@ -137,16 +157,27 @@ class MergedParentTicketTest extends TestCase
     {
         $this->ticket(400, null, 'visual', true);
         $this->ticket(500, 400);
+        $this->ticket(600);
 
-        $this->update('T500', ['parentTicketNumber' => 'T100']);
-
-        $this->assertSame(100, Ticket::lookup(500)->getPid());
+        // Another ticket below the linked parent, a linked child and the linked parent
+        foreach (['T600' => 'T400', 'T500' => 'T100', 'T400' => 'T100'] as $number => $parentNumber) {
+            $this->update($number, ['parentTicketNumber' => $parentNumber]);
+            $this->assertSame(
+                Ticket::lookupByNumber($parentNumber)->getId(),
+                Ticket::lookupByNumber($number)->getPid()
+            );
+        }
     }
 
     #[Test]
     #[DataProvider('refusedCreates')]
-    public function noTicketIsCreatedBelowAMergedTicket(string $parentNumber, string $format, string $contentType): void
-    {
+    public function noTicketIsCreatedBelowAMergedTicket(
+        string $parentNumber,
+        string $format,
+        string $contentType,
+        bool $pluginActive
+    ): void {
+        SubticketPlugin::$mockEnabled = $pluginActive;
         $before = count(Ticket::$mockData);
 
         $response = $this->create($parentNumber, $format);
@@ -158,13 +189,15 @@ class MergedParentTicketTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string, string}>
+     * @return iterable<string, array{string, string, string, bool}>
      */
     public static function refusedCreates(): iterable
     {
-        yield 'merged parent, JSON' => ['T200', 'json', 'application/json'];
-        yield 'merged parent, XML' => ['T200', 'xml', 'application/xml'];
-        yield 'merged child, JSON' => ['T300', 'json', 'application/json'];
+        yield from self::withAndWithoutPlugin([
+            'merged parent, JSON' => ['T200', 'json', 'application/json'],
+            'merged parent, XML' => ['T200', 'xml', 'application/xml'],
+            'merged child, JSON' => ['T300', 'json', 'application/json'],
+        ]);
     }
 
     #[Test]

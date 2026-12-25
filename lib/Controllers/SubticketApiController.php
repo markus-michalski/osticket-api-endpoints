@@ -349,7 +349,10 @@ class SubticketApiController extends ExtendedTicketApiController
         if (!$success) {
             if (
                 $this->refusesMergedTickets($plugin)
-                && (TicketValidatorService::hasMergedThreads($parentTicket) || TicketValidatorService::hasMergedThreads($childTicket))
+                && (
+                    TicketValidatorService::hasMergedThreads($parentTicket)
+                    || TicketValidatorService::hasMergedThreads($childTicket)
+                )
             ) {
                 throw new ConflictException('Merged tickets cannot be linked');
             }
