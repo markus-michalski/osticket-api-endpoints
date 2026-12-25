@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Linking a ticket that was merged into another one is answered with "Merged tickets cannot be linked" with every Subticket Manager release, instead of "Child ticket already has a different parent" or "Subticket relationship already exists". The status is still `422`. (#41)
 - A subticket link that would create a loop is answered with `422` and "Link would create a loop" instead of `500`. (#41)
 - Linking a ticket to itself with its number in two spellings (`ABC1` and `abc1`) is answered with `400` instead of `500`. (#41)
+- Creating or updating a ticket with a `parentTicketNumber` that would link a merged ticket is answered with `422` and "Merged tickets cannot be linked", and nothing is created or changed. This applies with and without the Subticket Manager plugin. Before, the request succeeded and changed the connection of the merged ticket. (#42)
+- Updating a ticket with the `parentTicketNumber` it already has is accepted even if that parent is a subticket itself; before, the answer was `400`. (#42)
 - `README.md` and `docs/SUBTICKET_API.md` link to the Subticket Manager plugin's repository; the old link was dead. (#41)
 
 ### Security

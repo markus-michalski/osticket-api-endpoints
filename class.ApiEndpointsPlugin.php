@@ -56,7 +56,7 @@ class ApiEndpointsPlugin extends Plugin
      * Client error statuses ticket creation keeps; other client errors of
      * its checks are answered with 400
      */
-    private const CREATE_KEPT_CLIENT_STATUSES = [401, 403, 415];
+    private const CREATE_KEPT_CLIENT_STATUSES = [401, 403, 415, 422];
 
     // Static config cache for Signal callbacks
     // Signal callbacks get a new instance without proper config
@@ -288,8 +288,8 @@ class ApiEndpointsPlugin extends Plugin
         } catch (Throwable $e) {
             [$code, $message] = ApiBootstrap::publicError($e);
             // Client errors of the validation step are answered with 400, as
-            // before; a missing key, a missing permission and an unsupported
-            // body format keep their status
+            // before; a missing key, a missing permission, an unsupported
+            // body format and a merged parent ticket keep their status
             if ($code < 500 && !in_array($code, self::CREATE_KEPT_CLIENT_STATUSES, true)) {
                 $code = 400;
             }

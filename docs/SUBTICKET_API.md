@@ -126,7 +126,7 @@ Creates a parent-child relationship between two tickets.
 **Validation:**
 - Parent and child must not be the same ticket
 - The child must not have a parent yet
-- Neither ticket may be merged (Subticket Manager up to 2.1.1 still links a merged parent)
+- Neither ticket may be merged (Subticket Manager up to 2.1.1 still links a merged parent; `parentTicketNumber` on ticket create and update always refuses it)
 - The link must not create a loop (Subticket Manager up to 2.1.1 checks 10 levels only)
 - Both tickets must exist
 

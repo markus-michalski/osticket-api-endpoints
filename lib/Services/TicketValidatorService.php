@@ -26,6 +26,7 @@ require_once __DIR__ . '/../Exceptions.php';
 
 use ApiEndpoints\Enums\MessageFormat;
 use ApiEndpoints\Exceptions\ApiException;
+use ApiEndpoints\Exceptions\ConflictException;
 use ApiEndpoints\Exceptions\NotFoundException;
 use ApiEndpoints\Exceptions\ValidationException;
 use DateTime;
@@ -371,13 +372,20 @@ class TicketValidatorService
     }
 
     /**
-     * Validate parent ticket for subticket creation
+     * Validate a parent ticket (for subtickets)
      *
-     * @param int|string $parentId Parent ticket number
-     * @return int Validated parent ticket ID (internal ID)
-     * @throws ApiException If parent not found (404) or is itself a child (400)
+     * Merged tickets are refused with or without Subticket Manager: osTicket
+     * keeps the messages of a merged ticket in its parent, so the connection
+     * must not change.
+     *
+     * @param int|string $parentId Ticket NUMBER of the parent
+     * @param Ticket|null $child The ticket to be linked; null for one that is yet to be created
+     * @return int Internal ID of the parent
+     * @throws NotFoundException If the parent does not exist (404)
+     * @throws ConflictException If one of the tickets is merged (422)
+     * @throws ValidationException If the parent is itself a child (400)
      */
-    public function validateParentTicketId(int|string $parentId): int
+    public function validateParentTicketId(int|string $parentId, ?Ticket $child = null): int
     {
         // Lookup by number only (user provides the ticket NUMBER like "191215").
         // No fallback to internal ticket ID: a mistyped number must not silently
@@ -389,6 +397,15 @@ class TicketValidatorService
             throw new NotFoundException('Parent ticket not found');
         }
 
+        // The parent the ticket already has: nothing to link
+        if ($child !== null && (int)$child->getPid() === (int)$parent->getId()) {
+            return (int)$parent->getId();
+        }
+
+        if (self::hasMergedThreads($parent) || ($child !== null && self::hasMergedThreads($child))) {
+            throw new ConflictException('Merged tickets cannot be linked');
+        }
+
         // Check if parent is not itself a child
         if (method_exists($parent, 'isChild') && $parent->isChild()) {
             throw new ValidationException('Parent ticket cannot be a child of another ticket');
@@ -396,6 +413,16 @@ class TicketValidatorService
 
         // Return the INTERNAL ID (ticket_id), not the number
         return (int)$parent->getId();
+    }
+
+    /**
+     * Whether osTicket merged the ticket with others, as parent or child
+     *
+     * Not Ticket::isMerged(): that is also true for tickets that are only linked.
+     */
+    public static function hasMergedThreads(Ticket $ticket): bool
+    {
+        return $ticket->getMergeType() !== 'visual';
     }
 
     /**
