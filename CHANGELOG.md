@@ -20,7 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
-- Nothing yet
+- With Subticket Manager releases after 2.1.1, which refuse these requests: linking a merged ticket is answered with `422` and "Merged tickets cannot be linked", unlinking a ticket that was merged into another one with `422` and "Merged tickets cannot be unlinked". Before, both were a `500` without a reason. (#41)
+- Linking a ticket that was merged into another one is answered with "Merged tickets cannot be linked" with every Subticket Manager release, instead of "Child ticket already has a different parent" or "Subticket relationship already exists". The status is still `422`. (#41)
+- A subticket link that would create a loop is answered with `422` and "Link would create a loop" instead of `500`. (#41)
+- Linking a ticket to itself with its number in two spellings (`ABC1` and `abc1`) is answered with `400` instead of `500`. (#41)
+- `README.md` and `docs/SUBTICKET_API.md` link to the Subticket Manager plugin's repository; the old link was dead. (#41)
 
 ### Security
 - Nothing yet

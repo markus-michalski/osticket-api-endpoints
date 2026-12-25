@@ -5,7 +5,7 @@ API endpoints for managing parent-child relationships between tickets (subticket
 ## Requirements
 
 - API key with the `can_manage_subtickets` permission; get parent and list children also need `can_read_tickets`; create link and unlink need only `can_manage_subtickets`
-- [Subticket Manager Plugin](https://github.com/clonemeagain/plugin-subticket) installed and active
+- [Subticket Manager Plugin](https://github.com/markus-michalski/osticket-subticket-manager) installed and active
 
 ## Endpoints
 
@@ -120,12 +120,14 @@ Creates a parent-child relationship between two tickets.
 - `400` - Invalid ticket IDs or self-link attempt
 - `403` - API key not authorized
 - `404` - Parent or child ticket not found
-- `422` - Child already has a parent
+- `422` - Child already has a parent, one of the tickets is merged, or the link would create a loop
 - `500` - Subticket plugin not available (with this message)
 
 **Validation:**
 - Parent and child must not be the same ticket
 - The child must not have a parent yet
+- Neither ticket may be merged (Subticket Manager up to 2.1.1 still links a merged parent)
+- The link must not create a loop (Subticket Manager up to 2.1.1 checks 10 levels only)
 - Both tickets must exist
 
 ---
@@ -158,6 +160,7 @@ No request body.
 - `400` - Invalid child ticket ID
 - `403` - API key not authorized
 - `404` - Child ticket not found or child has no parent
+- `422` - Child was merged into another ticket (Subticket Manager after 2.1.1; earlier releases unlink it)
 - `500` - Subticket plugin not available (with this message)
 
 ---
@@ -321,7 +324,7 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 **Cause:** the Subticket Manager plugin is not installed or not active
 
 **Fix:**
-1. Install the plugin: https://github.com/clonemeagain/plugin-subticket
+1. Install the plugin: https://github.com/markus-michalski/osticket-subticket-manager
 2. Enable it: Admin Panel → Manage → Plugins
 3. Check with `GET /api/tickets/{ticket_number}/parent.json`
 
@@ -342,6 +345,16 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 **Fix:**
 1. Unlink it first: `DELETE /api/tickets/{child_number}/parent.json`
 2. Then link it again: `POST /api/tickets/{parent_number}/subtickets.json`
+
+### "Merged tickets cannot be linked" / "Merged tickets cannot be unlinked" (422)
+
+**Cause:** osTicket merged the ticket. It keeps the messages of a merged ticket in its parent, so the connection must not change.
+
+**Fix:** none; use a ticket that is not merged
+
+### "Link would create a loop" (422)
+
+**Cause:** the parent ticket is already below the child ticket in the hierarchy
 
 ## Support
 
