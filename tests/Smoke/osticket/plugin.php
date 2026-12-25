@@ -15,6 +15,8 @@
  *   set-installed-version V  store V as installed version, so the next
  *                            request runs the upgrade
  *   set-config KEY VALUE     store VALUE as setting KEY of the plugin
+ *   merge PARENT CHILD       mark ticket number CHILD as merged into PARENT,
+ *                            as osTicket stores it (without moving messages)
  */
 
 declare(strict_types=1);
@@ -161,6 +163,16 @@ switch ($action) {
         foreach (instances() as $instance) {
             $instance->getConfig()->set($key, $value);
         }
+        break;
+
+    case 'merge':
+        require_once INCLUDE_DIR . 'class.ticket.php';
+        $parent = Ticket::lookupByNumber($argv[2] ?? '') ?: fail('Parent ticket not found');
+        $child = Ticket::lookupByNumber($argv[3] ?? '') ?: fail('Child ticket not found');
+        $child->setPid($parent->getId());
+        // 1: combined threads; saves the ticket
+        $parent->setMergeType(1, true);
+        $child->setMergeType(1);
         break;
 
     default:

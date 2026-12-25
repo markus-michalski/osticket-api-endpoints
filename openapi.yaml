@@ -116,6 +116,17 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          description: |
+            `parentTicketNumber` names a merged ticket (`Merged tickets
+            cannot be linked`). No ticket is created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/XmlErrorResponse'
 
   /tickets/{number}.{format}:
     get:
@@ -188,6 +199,17 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          description: |
+            `parentTicketNumber` would link a merged ticket or link to one (`Merged tickets
+            cannot be linked`). Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/XmlErrorResponse'
     delete:
       operationId: deleteTicket
       summary: Delete a ticket permanently
@@ -865,7 +887,7 @@ components:
           type: string
           description: |
             Parent ticket number (creates as subticket). An internal ticket ID is
-            not accepted; an unknown number returns 404.
+            not accepted; an unknown number returns 400, a merged ticket 422.
             Requires the `can_manage_subtickets` permission; without it the
             request is rejected with 403.
         topicId:
@@ -955,7 +977,9 @@ components:
         parentTicketNumber:
           type: string
           description: |
-            Parent ticket number (makes this a subticket).
+            Parent ticket number (makes this a subticket). If this ticket or the
+            parent is merged, the request is rejected with 422, unless the
+            number is that of the parent the ticket already has.
             Requires the `can_manage_subtickets` permission; without it the
             request is rejected with 403.
         note:

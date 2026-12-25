@@ -357,6 +357,40 @@ final class TicketEndpointsSmokeTest extends SmokeTestCase
     }
 
     #[Test]
+    public function mergedTicketsCannotBeLinkedThroughParentTicketNumber(): void
+    {
+        $subject = self::uniqueSubject('Merged');
+        [$parent, $child, $other] = [
+            self::createTicket($subject), self::createTicket($subject), self::createTicket($subject),
+        ];
+        self::pluginAction('merge', $parent, $child);
+        $patch = static fn(string $number, array $data): Response => self::request(
+            'PATCH',
+            "/tickets/{$number}.json",
+            self::keyWithAllPermissions(),
+            json_encode($data, JSON_THROW_ON_ERROR)
+        );
+
+        $closed = self::statusId('Closed');
+        foreach ([[$child, $other], [$parent, $other], [$other, $parent], [$other, $child]] as [$number, $newParent]) {
+            $response = $patch($number, ['parentTicketNumber' => $newParent, 'statusId' => $closed]);
+            self::assertJsonError(422, $response);
+            $this->assertSame('Merged tickets cannot be linked', $response->json()['message']);
+        }
+        $ticket = self::request('GET', "/tickets/{$other}.json", self::keyWithAllPermissions())->json();
+        $this->assertSame('Open', $ticket['status']);
+
+        $body = '<ticket><name>Smoke Tester</name><email>smoke.tester@example.com</email>'
+            . "<subject>{$subject}</subject><message>x</message>"
+            . "<parentTicketNumber>{$parent}</parentTicketNumber></ticket>";
+        self::assertXmlError(422, self::request('POST', '/tickets.xml', self::keyWithAllPermissions(), $body));
+
+        // The parent it has is no change
+        $response = $patch($child, ['parentTicketNumber' => $parent, 'note' => 'x']);
+        $this->assertSame(200, $response->status, $response->body);
+    }
+
+    #[Test]
     public function updateWithoutKeyReturns401(): void
     {
         $number = self::createTicket(self::uniqueSubject('Update without key'));

@@ -14,6 +14,7 @@ use ApiEndpoints\Exceptions\NotFoundException;
 use ApiEndpoints\Exceptions\UnavailableException;
 use ApiEndpoints\Exceptions\ValidationException;
 use ApiEndpoints\Services\PermissionChecker;
+use ApiEndpoints\Services\TicketValidatorService;
 use API;
 use Exception;
 use PluginManager;
@@ -323,7 +324,7 @@ class SubticketApiController extends ExtendedTicketApiController
 
         if ($existingParent) {
             // osTicket stores the ticket a merged child was merged into as its parent
-            $merged = $this->hasMergedThreads($childTicket);
+            $merged = TicketValidatorService::hasMergedThreads($childTicket);
             $mergedChild = $merged && !$childTicket->isParent();
 
             // Check if it's the same parent (relationship already exists)
@@ -348,7 +349,10 @@ class SubticketApiController extends ExtendedTicketApiController
         if (!$success) {
             if (
                 $this->refusesMergedTickets($plugin)
-                && ($this->hasMergedThreads($parentTicket) || $this->hasMergedThreads($childTicket))
+                && (
+                    TicketValidatorService::hasMergedThreads($parentTicket)
+                    || TicketValidatorService::hasMergedThreads($childTicket)
+                )
             ) {
                 throw new ConflictException('Merged tickets cannot be linked');
             }
@@ -433,16 +437,6 @@ class SubticketApiController extends ExtendedTicketApiController
     private function refusesMergedTickets($plugin): bool
     {
         return method_exists($plugin, 'isMergedChild');
-    }
-
-    /**
-     * Whether osTicket merged the ticket with others, as parent or child
-     *
-     * Not Ticket::isMerged(): that is also true for tickets that are only linked.
-     */
-    private function hasMergedThreads(Ticket $ticket): bool
-    {
-        return $ticket->getMergeType() !== 'visual';
     }
 
     /**

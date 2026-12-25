@@ -126,7 +126,7 @@ Creates a parent-child relationship between two tickets.
 **Validation:**
 - Parent and child must not be the same ticket
 - The child must not have a parent yet
-- Neither ticket may be merged (Subticket Manager up to 2.1.1 still links a merged parent)
+- Neither ticket may be merged (Subticket Manager up to 2.1.1 still links a merged parent; `parentTicketNumber` on ticket create and update refuses it with every release, unless it names the parent the ticket already has)
 - The link must not create a loop (Subticket Manager up to 2.1.1 checks 10 levels only)
 - Both tickets must exist
 
@@ -350,7 +350,7 @@ curl -X GET "https://your-osticket.com/api/tickets/781258/subtickets.xml" \
 
 **Cause:** osTicket merged the ticket. It keeps the messages of a merged ticket in its parent, so the connection must not change.
 
-**Fix:** none; use a ticket that is not merged
+**Fix:** none; use a ticket that is not merged. `parentTicketNumber` cannot put back a merged ticket that was moved or unlinked earlier either.
 
 ### "Link would create a loop" (422)
 
