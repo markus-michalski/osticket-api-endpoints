@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Nothing yet
 
 ### Fixed
+- Nothing yet
+
+### Security
+- Nothing yet
+
+## [3.0.1] - 2026-12-25
+
+### Fixed
 - With Subticket Manager releases after 2.1.1, which refuse these requests: linking a merged ticket is answered with `422` and "Merged tickets cannot be linked", unlinking a ticket that was merged into another one with `422` and "Merged tickets cannot be unlinked". Before, both were a `500` without a reason. (#41)
 - Linking a ticket that was merged into another one is answered with "Merged tickets cannot be linked" with every Subticket Manager release, instead of "Child ticket already has a different parent" or "Subticket relationship already exists". The status is still `422`. (#41)
 - A subticket link that would create a loop is answered with `422` and "Link would create a loop" instead of `500`. (#41)
@@ -27,9 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Creating or updating a ticket with a `parentTicketNumber` that would link a merged ticket is answered with `422` and "Merged tickets cannot be linked", and nothing is created or changed. This applies with and without the Subticket Manager plugin. Before, such a request moved the merged ticket or placed a ticket below it; only a parent that was itself merged into another ticket was refused, with `400`. The refusal also applies to a merged ticket that was moved or unlinked earlier: put it back below the ticket it was merged into before you update the plugin. (#42)
 - Updating a ticket with the `parentTicketNumber` it already has is accepted even if that parent is a subticket itself; before, the answer was `400`. (#42)
 - `README.md` and `docs/SUBTICKET_API.md` link to the Subticket Manager plugin's repository; the old link was dead. (#41)
-
-### Security
-- Nothing yet
 
 ## [3.0.0] - 2026-12-14
 
@@ -334,7 +339,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [2.3.2]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.3.2
 [2.3.3]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.3.3
 [2.3.4]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.3.4
-[Unreleased]: https://github.com/markus-michalski/osticket-api-endpoints/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/markus-michalski/osticket-api-endpoints/compare/v3.0.1...HEAD
 [2.4.0]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.4.0
 [2.5.0]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v2.5.0
 [3.0.0]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v3.0.0
+[3.0.1]: https://github.com/markus-michalski/osticket-api-endpoints/releases/tag/v3.0.1

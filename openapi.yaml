@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: osTicket API Endpoints
-  version: 3.0.0
+  version: 3.0.1
   description: |
     Extended REST API for osTicket, provided by the **API Endpoints Plugin**.
 
